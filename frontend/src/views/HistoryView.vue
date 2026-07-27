@@ -3,15 +3,21 @@ import { ref, onMounted } from 'vue';
 import { getSummary, type SummaryRow } from '../api/client';
 
 const summary = ref<SummaryRow[]>([]);
+const error = ref('');
 
 onMounted(async () => {
-  summary.value = await getSummary();
+  try {
+    summary.value = await getSummary();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to load history';
+  }
 });
 </script>
 
 <template>
   <div>
     <h2>History</h2>
+    <p v-if="error" class="error">{{ error }}</p>
     <table>
       <thead>
         <tr>
@@ -32,3 +38,9 @@ onMounted(async () => {
     </table>
   </div>
 </template>
+
+<style scoped>
+.error {
+  color: #b91c1c;
+}
+</style>

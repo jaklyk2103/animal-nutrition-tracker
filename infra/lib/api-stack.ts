@@ -15,8 +15,8 @@ export class ApiStack extends Stack {
 
     const dataBucket = new s3.Bucket(this, 'DataBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-      removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      versioned: true,
+      removalPolicy: RemovalPolicy.RETAIN,
     });
 
     const apiFunction = new lambdaNode.NodejsFunction(this, 'ApiFunction', {
@@ -30,7 +30,13 @@ export class ApiStack extends Stack {
 
     dataBucket.grantReadWrite(apiFunction);
 
-    const httpApi = new apigwv2.HttpApi(this, 'HttpApi');
+    const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
+      corsPreflight: {
+        allowOrigins: ['*'],
+        allowMethods: [apigwv2.CorsHttpMethod.ANY],
+        allowHeaders: ['content-type'],
+      },
+    });
     httpApi.addRoutes({
       path: '/{proxy+}',
       methods: [apigwv2.HttpMethod.ANY],

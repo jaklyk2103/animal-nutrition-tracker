@@ -6,6 +6,7 @@ import {
   createEntry,
   updateEntry as apiUpdateEntry,
   deleteEntry as apiDeleteEntry,
+  localDateString,
   type Entry,
 } from '../api/client';
 import EntryForm from '../components/EntryForm.vue';
@@ -15,6 +16,7 @@ import EntryList, { type ListEntry } from '../components/EntryList.vue';
 const entries = ref<Entry[]>([]);
 const foodEatenGrams = ref(0);
 const fluidDrunkGrams = ref(0);
+const error = ref('');
 
 const lastFoodPreparedLabel = computed(() => describeLatest('food-prepared'));
 const lastFluidPouredLabel = computed(() => describeLatest('fluid-poured'));
@@ -27,24 +29,34 @@ function describeLatest(stream: string): string {
 }
 
 async function loadEntries() {
-  entries.value = await getEntries();
+  entries.value = await getEntries(localDateString());
 }
 
 async function loadTodaySummary() {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayLocal = localDateString();
   const summary = await getSummary();
-  const today = summary.find((row) => row.date === todayIso);
+  const today = summary.find((row) => row.date === todayLocal);
   foodEatenGrams.value = today?.foodEatenGrams ?? 0;
   fluidDrunkGrams.value = today?.fluidDrunkGrams ?? 0;
 }
 
 async function refresh() {
-  await Promise.all([loadEntries(), loadTodaySummary()]);
+  try {
+    error.value = '';
+    await Promise.all([loadEntries(), loadTodaySummary()]);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to load data';
+  }
 }
 
 async function submit(stream: string, payload: { description?: string; amountGrams: number }) {
-  await createEntry(stream, payload);
-  await refresh();
+  try {
+    error.value = '';
+    await createEntry(stream, payload);
+    await refresh();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to save entry';
+  }
 }
 
 async function handleEdit(entry: ListEntry) {
@@ -53,13 +65,23 @@ async function handleEdit(entry: ListEntry) {
   const payload = entry.description !== undefined
     ? { description: entry.description, amountGrams }
     : { amountGrams };
-  await apiUpdateEntry(entry.stream, entry.id, payload);
-  await refresh();
+  try {
+    error.value = '';
+    await apiUpdateEntry(entry.stream, entry.id, payload);
+    await refresh();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to update entry';
+  }
 }
 
 async function handleDelete({ stream, id }: { stream: string; id: string }) {
-  await apiDeleteEntry(stream, id);
-  await refresh();
+  try {
+    error.value = '';
+    await apiDeleteEntry(stream, id);
+    await refresh();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to delete entry';
+  }
 }
 
 onMounted(refresh);
@@ -67,6 +89,7 @@ onMounted(refresh);
 
 <template>
   <div>
+    <p v-if="error" class="error">{{ error }}</p>
     <TodayTotals :food-eaten-grams="foodEatenGrams" :fluid-drunk-grams="fluidDrunkGrams" />
 
     <EntryForm
@@ -98,3 +121,9 @@ onMounted(refresh);
     <EntryList :entries="(entries as ListEntry[])" @edit="handleEdit" @delete="handleDelete" />
   </div>
 </template>
+
+<style scoped>
+.error {
+  color: #b91c1c;
+}
+</style>

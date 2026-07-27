@@ -6,9 +6,15 @@ import EntryList, { type ListEntry } from '../components/EntryList.vue';
 const props = defineProps<{ date: string }>();
 
 const entries = ref<Entry[]>([]);
+const error = ref('');
 
 async function refresh() {
-  entries.value = await getEntries(props.date);
+  try {
+    error.value = '';
+    entries.value = await getEntries(props.date);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to load entries';
+  }
 }
 
 async function handleEdit(entry: ListEntry) {
@@ -17,13 +23,23 @@ async function handleEdit(entry: ListEntry) {
   const payload = entry.description !== undefined
     ? { description: entry.description, amountGrams }
     : { amountGrams };
-  await updateEntry(entry.stream, entry.id, payload);
-  await refresh();
+  try {
+    error.value = '';
+    await updateEntry(entry.stream, entry.id, payload);
+    await refresh();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to update entry';
+  }
 }
 
 async function handleDelete({ stream, id }: { stream: string; id: string }) {
-  await deleteEntry(stream, id);
-  await refresh();
+  try {
+    error.value = '';
+    await deleteEntry(stream, id);
+    await refresh();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to delete entry';
+  }
 }
 
 onMounted(refresh);
@@ -32,6 +48,13 @@ onMounted(refresh);
 <template>
   <div>
     <h2>{{ date }}</h2>
+    <p v-if="error" class="error">{{ error }}</p>
     <EntryList :entries="(entries as ListEntry[])" @edit="handleEdit" @delete="handleDelete" />
   </div>
 </template>
+
+<style scoped>
+.error {
+  color: #b91c1c;
+}
+</style>

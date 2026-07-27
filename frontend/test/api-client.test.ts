@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { getEntries, getSummary, createEntry, updateEntry, deleteEntry } from '../src/api/client';
+import {
+  getEntries,
+  getSummary,
+  createEntry,
+  updateEntry,
+  deleteEntry,
+  localDateString,
+} from '../src/api/client';
 
 function mockFetchOnce(body: unknown, { status = 200 }: { status?: number } = {}) {
   global.fetch = vi.fn(async () => ({
@@ -73,5 +80,15 @@ describe('api client', () => {
   it('throws when the response is not ok', async () => {
     mockFetchOnce({ error: 'bad' }, { status: 400 });
     await expect(createEntry('food-eaten', { amountGrams: 1 })).rejects.toThrow();
+  });
+});
+
+describe('localDateString', () => {
+  it('formats a date as local YYYY-MM-DD', () => {
+    expect(localDateString(new Date(2026, 6, 27, 1, 30))).toBe('2026-07-27');
+  });
+
+  it('pads single-digit months and days', () => {
+    expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });
