@@ -1,43 +1,51 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { strings } from '../strings';
+import type { EntryType } from '../api/client';
 
 const props = withDefaults(
   defineProps<{
-    label: string;
-    descriptionMode?: 'free-text' | 'select';
-    labelOptions?: string[];
-    contextLabel?: string;
-    submitLabel?: string;
+    role: 'prepared' | 'consumed';
+    labelOptionsByType?: Record<EntryType, string[]>;
+    contextHintByType?: Record<EntryType, string>;
   }>(),
   {
-    descriptionMode: 'free-text',
-    labelOptions: () => [],
-    contextLabel: '',
-    submitLabel: 'Log',
+    labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
+    contextHintByType: () => ({ FOOD: '', DRINK: '' }),
   }
 );
 
 const emit = defineEmits<{
-  submit: [payload: { description: string; nettoWeightGrams?: number; grossWeightGrams?: number }];
+  submit: [
+    payload: { type: EntryType; description: string; nettoWeightGrams?: number; grossWeightGrams?: number }
+  ];
 }>();
 
+const type = ref<EntryType>('FOOD');
 const description = ref('');
-const weighMode = ref<'netto' | 'brutto'>('netto');
+const isGross = ref(true);
 const amount = ref('');
 
-const amountFieldLabel = computed(() =>
-  weighMode.value === 'netto' ? 'Amount (g)' : 'Gross weight incl. bowl (g)'
-);
+const descriptionMode = computed(() => (props.role === 'consumed' ? 'select' : 'free-text'));
+const currentLabelOptions = computed(() => props.labelOptionsByType[type.value]);
+const currentHint = computed(() => props.contextHintByType[type.value]);
+const amountFieldLabel = computed(() => (isGross.value ? strings.form.grossWeight : strings.form.amount));
+const heading = computed(() => (props.role === 'prepared' ? strings.form.logPrepared : strings.form.logConsumed));
+
+watch(type, () => {
+  if (descriptionMode.value === 'select' && !currentLabelOptions.value.includes(description.value)) {
+    description.value = '';
+  }
+});
 
 function handleSubmit() {
   const weight = Number(amount.value);
   if (!description.value || !amount.value || !Number.isFinite(weight) || weight <= 0) {
     return;
   }
-  const payload =
-    weighMode.value === 'netto'
-      ? { description: description.value, nettoWeightGrams: weight }
-      : { description: description.value, grossWeightGrams: weight };
+  const payload = isGross.value
+    ? { type: type.value, description: description.value, grossWeightGrams: weight }
+    : { type: type.value, description: description.value, nettoWeightGrams: weight };
   emit('submit', payload);
   description.value = '';
   amount.value = '';
@@ -45,33 +53,71 @@ function handleSubmit() {
 </script>
 
 <template>
-  <form @submit.prevent="handleSubmit">
-    <h3>{{ label }}</h3>
-    <p v-if="contextLabel">{{ contextLabel }}</p>
-    <label>
-      Description
+  <form class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="handleSubmit">
+    <h3 class="mb-3 text-sm font-semibold text-slate-900">{{ heading }}</h3>
+
+    <label class="mb-3 block text-xs text-slate-600">
+      {{ strings.form.type }}
+      <select
+        v-model="type"
+        data-testid="type-select"
+        class="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
+      >
+        <option value="FOOD">{{ strings.form.typeFood }}</option>
+        <option value="DRINK">{{ strings.form.typeDrink }}</option>
+      </select>
+    </label>
+
+    <label class="mb-1 block text-xs text-slate-600">
+      {{ strings.form.description }}
       <input
         v-if="descriptionMode === 'free-text'"
         data-testid="description-input"
         v-model="description"
         type="text"
+        class="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
       />
-      <select v-else data-testid="description-input" v-model="description">
-        <option value="" disabled>Select a label</option>
-        <option v-for="option in labelOptions" :key="option" :value="option">{{ option }}</option>
+      <select
+        v-else
+        data-testid="description-input"
+        v-model="description"
+        class="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
+      >
+        <option value="" disabled>{{ strings.form.selectLabel }}</option>
+        <option v-for="option in currentLabelOptions" :key="option" :value="option">{{ option }}</option>
       </select>
     </label>
-    <label>
-      Weighing mode
-      <select data-testid="weigh-mode-select" v-model="weighMode">
-        <option value="netto">Netto (direct amount)</option>
-        <option value="brutto">Brutto (bowl + food)</option>
-      </select>
+    <p v-if="descriptionMode === 'select' && currentHint" class="mb-3 text-xs text-slate-500">{{ currentHint }}</p>
+    <div v-else class="mb-3"></div>
+
+    <label class="mb-3 flex items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        v-model="isGross"
+        data-testid="gross-checkbox"
+        class="h-4 w-4 rounded border-slate-300"
+      />
+      {{ strings.form.bowlAndContent }}
     </label>
-    <label>
+
+    <label class="mb-3 block text-xs text-slate-600">
       {{ amountFieldLabel }}
-      <input data-testid="amount-input" v-model="amount" type="number" min="0" step="any" />
+      <input
+        data-testid="amount-input"
+        v-model="amount"
+        type="number"
+        min="0"
+        step="any"
+        class="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
+      />
     </label>
-    <button type="submit">{{ submitLabel }}</button>
+
+    <button
+      type="submit"
+      data-testid="submit-button"
+      class="w-full rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+    >
+      {{ heading }}
+    </button>
   </form>
 </template>
