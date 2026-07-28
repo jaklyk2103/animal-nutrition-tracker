@@ -1,13 +1,13 @@
 <script setup lang="ts">
 defineProps<{
-  foodEatenGrams: number;
-  fluidDrunkGrams: number;
+  foodConsumedGrams: number;
+  drinkConsumedGrams: number;
 }>();
 </script>
 
 <template>
   <div class="today-totals">
-    <p>Food eaten today: {{ foodEatenGrams }}g</p>
-    <p>Fluids drunk today: {{ fluidDrunkGrams }}g</p>
+    <p>Food consumed today: {{ foodConsumedGrams }}g</p>
+    <p>Drink consumed today: {{ drinkConsumedGrams }}g</p>
   </div>
 </template>
