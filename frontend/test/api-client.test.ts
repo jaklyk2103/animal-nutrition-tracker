@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   getEntries,
   getSummary,
+  getLabels,
   createEntry,
   updateEntry,
   deleteEntry,
@@ -15,6 +16,16 @@ function mockFetchOnce(body: unknown, { status = 200 }: { status?: number } = {}
     json: async () => body,
   })) as unknown as typeof fetch;
 }
+
+describe('localDateString', () => {
+  it('formats a date as local YYYY-MM-DD', () => {
+    expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+
+  it('pads single-digit month and day', () => {
+    expect(localDateString(new Date(2026, 8, 9))).toBe('2026-09-09');
+  });
+});
 
 describe('api client', () => {
   afterEach(() => {
@@ -44,51 +55,54 @@ describe('api client', () => {
     expect(result).toEqual([{ date: '2026-07-27' }]);
   });
 
-  it('createEntry POSTs JSON to /entries/:stream', async () => {
+  it('getLabels calls GET /labels?type=', async () => {
+    mockFetchOnce(['Dry food']);
+    const result = await getLabels('FOOD');
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/labels\?type=FOOD$/), expect.any(Object));
+    expect(result).toEqual(['Dry food']);
+  });
+
+  it('createEntry POSTs JSON to /entries/:role', async () => {
     mockFetchOnce({ id: '1' }, { status: 201 });
-    const result = await createEntry('food-prepared', { description: 'Pate', amountGrams: 50 });
+    const result = await createEntry('prepared', { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/entries\/food-prepared$/),
+      expect.stringMatching(/\/entries\/prepared$/),
       expect.objectContaining({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: 'Pate', amountGrams: 50 }),
+        body: JSON.stringify({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 }),
       })
     );
     expect(result).toEqual({ id: '1' });
   });
 
-  it('updateEntry PATCHes JSON to /entries/:stream/:id', async () => {
-    mockFetchOnce({ id: '1', amountGrams: 45 });
-    const result = await updateEntry('food-eaten', '1', { amountGrams: 45 });
+  it('updateEntry PATCHes JSON to /entries/:role/:id', async () => {
+    mockFetchOnce({ id: '1', nettoWeightGrams: 45 });
+    const result = await updateEntry('consumed', '1', {
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 45,
+    });
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/entries\/food-eaten\/1$/),
+      expect.stringMatching(/\/entries\/consumed\/1$/),
       expect.objectContaining({ method: 'PATCH' })
     );
-    expect(result).toEqual({ id: '1', amountGrams: 45 });
+    expect(result).toEqual({ id: '1', nettoWeightGrams: 45 });
   });
 
-  it('deleteEntry DELETEs /entries/:stream/:id', async () => {
+  it('deleteEntry DELETEs /entries/:role/:id', async () => {
     mockFetchOnce(null, { status: 204 });
-    await deleteEntry('fluid-drunk', '1');
+    await deleteEntry('consumed', '1');
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/entries\/fluid-drunk\/1$/),
+      expect.stringMatching(/\/entries\/consumed\/1$/),
       expect.objectContaining({ method: 'DELETE' })
     );
   });
 
   it('throws when the response is not ok', async () => {
     mockFetchOnce({ error: 'bad' }, { status: 400 });
-    await expect(createEntry('food-eaten', { amountGrams: 1 })).rejects.toThrow();
-  });
-});
-
-describe('localDateString', () => {
-  it('formats a date as local YYYY-MM-DD', () => {
-    expect(localDateString(new Date(2026, 6, 27, 1, 30))).toBe('2026-07-27');
-  });
-
-  it('pads single-digit months and days', () => {
-    expect(localDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
+    await expect(
+      createEntry('consumed', { type: 'FOOD', description: 'x', nettoWeightGrams: 1 })
+    ).rejects.toThrow();
   });
 });

@@ -7,21 +7,26 @@ export function localDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export type EntryType = 'FOOD' | 'DRINK';
+export type Role = 'prepared' | 'consumed';
+
 export interface EntryPayload {
-  description?: string;
-  amountGrams: number;
+  type: EntryType;
+  description: string;
+  nettoWeightGrams?: number;
+  grossWeightGrams?: number;
 }
 
 export interface Entry extends EntryPayload {
   id: string;
   timestamp: string;
-  stream?: string;
+  role?: Role;
 }
 
 export interface SummaryRow {
   date: string;
-  foodEatenGrams: number;
-  fluidDrunkGrams: number;
+  foodConsumedGrams: number;
+  drinkConsumedGrams: number;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -44,22 +49,26 @@ export function getSummary(): Promise<SummaryRow[]> {
   return request<SummaryRow[]>('/summary');
 }
 
-export function createEntry(stream: string, payload: EntryPayload): Promise<Entry> {
-  return request<Entry>(`/entries/${stream}`, {
+export function getLabels(type: EntryType): Promise<string[]> {
+  return request<string[]>(`/labels?type=${type}`);
+}
+
+export function createEntry(role: Role, payload: EntryPayload): Promise<Entry> {
+  return request<Entry>(`/entries/${role}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 }
 
-export function updateEntry(stream: string, id: string, payload: EntryPayload): Promise<Entry> {
-  return request<Entry>(`/entries/${stream}/${id}`, {
+export function updateEntry(role: Role, id: string, payload: EntryPayload): Promise<Entry> {
+  return request<Entry>(`/entries/${role}/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteEntry(stream: string, id: string): Promise<void> {
-  return request<void>(`/entries/${stream}/${id}`, { method: 'DELETE' });
+export function deleteEntry(role: Role, id: string): Promise<void> {
+  return request<void>(`/entries/${role}/${id}`, { method: 'DELETE' });
 }
