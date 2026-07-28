@@ -9,21 +9,30 @@ import {
   type Entry,
   type EntryType,
   type Role,
+  type LabelAmount,
 } from '../api/client';
 import EntryForm from '../components/EntryForm.vue';
-import TodayTotals from '../components/TodayTotals.vue';
+import DaySummary from '../components/DaySummary.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 import { useEntryEditing } from '../composables/useEntryEditing';
+import { strings } from '../strings';
 
 const entries = ref<Entry[]>([]);
-const foodConsumedGrams = ref(0);
-const drinkConsumedGrams = ref(0);
+const todayFood = ref<LabelAmount[]>([]);
+const todayDrink = ref<LabelAmount[]>([]);
 const foodLabels = ref<string[]>([]);
 const drinkLabels = ref<string[]>([]);
 const error = ref('');
 
-const lastFoodPreparedLabel = computed(() => describeLatestPrepared('FOOD'));
-const lastDrinkPreparedLabel = computed(() => describeLatestPrepared('DRINK'));
+const labelOptionsByType = computed<Record<EntryType, string[]>>(() => ({
+  FOOD: foodLabels.value,
+  DRINK: drinkLabels.value,
+}));
+
+const contextHintByType = computed<Record<EntryType, string>>(() => ({
+  FOOD: describeLatestPrepared('FOOD'),
+  DRINK: describeLatestPrepared('DRINK'),
+}));
 
 function describeLatestPrepared(type: EntryType): string {
   const matches = entries.value.filter((e) => e.role === 'prepared' && e.type === type);
@@ -31,7 +40,7 @@ function describeLatestPrepared(type: EntryType): string {
   const latest = matches[matches.length - 1];
   const weight =
     latest.nettoWeightGrams !== undefined ? `${latest.nettoWeightGrams}g` : `gross ${latest.grossWeightGrams}g`;
-  return `Most recent: ${latest.description} (${weight})`;
+  return `${strings.form.mostRecentPrepared}: ${latest.description} (${weight})`;
 }
 
 async function loadEntries() {
@@ -42,8 +51,8 @@ async function loadTodaySummary() {
   const todayLocal = localDateString();
   const summary = await getSummary();
   const today = summary.find((row) => row.date === todayLocal);
-  foodConsumedGrams.value = today?.foodConsumedGrams ?? 0;
-  drinkConsumedGrams.value = today?.drinkConsumedGrams ?? 0;
+  todayFood.value = today?.food ?? [];
+  todayDrink.value = today?.drink ?? [];
 }
 
 async function loadLabels() {
@@ -56,21 +65,20 @@ async function refresh() {
     error.value = '';
     await Promise.all([loadEntries(), loadTodaySummary(), loadLabels()]);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load data';
+    error.value = err instanceof Error ? err.message : strings.errors.loadData;
   }
 }
 
 async function submit(
   role: Role,
-  type: EntryType,
-  payload: { description: string; nettoWeightGrams?: number; grossWeightGrams?: number }
+  payload: { type: EntryType; description: string; nettoWeightGrams?: number; grossWeightGrams?: number }
 ) {
   try {
     error.value = '';
-    await createEntry(role, { type, ...payload });
+    await createEntry(role, payload);
     await refresh();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to save entry';
+    error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
   }
 }
 
@@ -82,36 +90,21 @@ onMounted(refresh);
 </script>
 
 <template>
-  <div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <TodayTotals :food-consumed-grams="foodConsumedGrams" :drink-consumed-grams="drinkConsumedGrams" />
+  <div class="space-y-4">
+    <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
-    <EntryForm label="Food prepared" submit-label="Log prepared" @submit="(payload) => submit('prepared', 'FOOD', payload)" />
-    <EntryForm
-      label="Food consumed"
-      description-mode="select"
-      :label-options="foodLabels"
-      :context-label="lastFoodPreparedLabel"
-      submit-label="Log consumed"
-      @submit="(payload) => submit('consumed', 'FOOD', payload)"
-    />
-    <EntryForm label="Drink prepared" submit-label="Log prepared" @submit="(payload) => submit('prepared', 'DRINK', payload)" />
-    <EntryForm
-      label="Drink consumed"
-      description-mode="select"
-      :label-options="drinkLabels"
-      :context-label="lastDrinkPreparedLabel"
-      submit-label="Log consumed"
-      @submit="(payload) => submit('consumed', 'DRINK', payload)"
-    />
+    <DaySummary :food="todayFood" :drink="todayDrink" />
 
-    <h2>Today</h2>
+    <div class="grid gap-4 md:grid-cols-2">
+      <EntryForm role="prepared" @submit="(payload) => submit('prepared', payload)" />
+      <EntryForm
+        role="consumed"
+        :label-options-by-type="labelOptionsByType"
+        :context-hint-by-type="contextHintByType"
+        @submit="(payload) => submit('consumed', payload)"
+      />
+    </div>
+
     <EntryList :entries="(entries as ListEntry[])" @edit="handleEdit" @delete="handleDelete" />
   </div>
 </template>
-
-<style scoped>
-.error {
-  color: #b91c1c;
-}
-</style>
