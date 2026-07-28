@@ -3,5 +3,5 @@ import { ApiStack } from '../lib/api-stack';
 import { SiteStack } from '../lib/site-stack';
 
 const app = new App();
-new ApiStack(app, 'CatTrackerApiStack');
-new SiteStack(app, 'CatTrackerSiteStack');
+new ApiStack(app, 'AnimalNutritionTrackerApiStack');
+new SiteStack(app, 'AnimalNutritionTrackerSiteStack');
