@@ -22,8 +22,8 @@ onMounted(async () => {
       <thead>
         <tr>
           <th>Date</th>
-          <th>Food eaten (g)</th>
-          <th>Fluids drunk (g)</th>
+          <th>Food consumed (g)</th>
+          <th>Drink consumed (g)</th>
         </tr>
       </thead>
       <tbody>
@@ -31,8 +31,8 @@ onMounted(async () => {
           <td>
             <router-link :to="{ name: 'day-detail', params: { date: row.date } }">{{ row.date }}</router-link>
           </td>
-          <td>{{ row.foodEatenGrams }}</td>
-          <td>{{ row.fluidDrunkGrams }}</td>
+          <td>{{ row.foodConsumedGrams }}</td>
+          <td>{{ row.drinkConsumedGrams }}</td>
         </tr>
       </tbody>
     </table>

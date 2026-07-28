@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { getEntries, updateEntry, deleteEntry, type Entry } from '../api/client';
+import { getEntries, updateEntry, deleteEntry, type Entry, type EntryType, type Role } from '../api/client';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 
 const props = defineProps<{ date: string }>();
@@ -18,24 +18,27 @@ async function refresh() {
 }
 
 async function handleEdit(entry: ListEntry) {
-  const amountGrams = Number(prompt('New amount (g):', String(entry.amountGrams)));
-  if (!Number.isFinite(amountGrams) || amountGrams <= 0) return;
-  const payload = entry.description !== undefined
-    ? { description: entry.description, amountGrams }
-    : { amountGrams };
+  const current = entry.nettoWeightGrams ?? entry.grossWeightGrams ?? 0;
+  const input = Number(prompt('New amount (g):', String(current)));
+  if (!Number.isFinite(input) || input <= 0) return;
+  const type = entry.type as EntryType;
+  const payload =
+    entry.nettoWeightGrams !== undefined
+      ? { type, description: entry.description, nettoWeightGrams: input }
+      : { type, description: entry.description, grossWeightGrams: input };
   try {
     error.value = '';
-    await updateEntry(entry.stream, entry.id, payload);
+    await updateEntry(entry.role as Role, entry.id, payload);
     await refresh();
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to update entry';
   }
 }
 
-async function handleDelete({ stream, id }: { stream: string; id: string }) {
+async function handleDelete({ role, id }: { role: string; id: string }) {
   try {
     error.value = '';
-    await deleteEntry(stream, id);
+    await deleteEntry(role as Role, id);
     await refresh();
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to delete entry';
