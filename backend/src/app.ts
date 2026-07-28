@@ -1,7 +1,8 @@
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import {
-  isValidStream,
+  isValidRole,
+  isValidType,
   ValidationError,
   NotFoundError,
   validateEntryPayload,
@@ -10,7 +11,7 @@ import {
   deleteEntry,
   entriesForDate,
   computeSummary,
-  type Stream,
+  recentLabels,
 } from './entries';
 import type { Store } from './store';
 
@@ -19,13 +20,6 @@ export interface CreateAppOptions {
   now?: () => Date;
   idGenerator?: () => string;
 }
-
-const STREAM_TO_KEY: Record<Stream, 'foodPrepared' | 'foodEaten' | 'fluidPoured' | 'fluidDrunk'> = {
-  'food-prepared': 'foodPrepared',
-  'food-eaten': 'foodEaten',
-  'fluid-poured': 'fluidPoured',
-  'fluid-drunk': 'fluidDrunk',
-};
 
 export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 }: CreateAppOptions): Express {
   const app = express();
@@ -50,15 +44,28 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
     }
   });
 
-  app.post('/entries/:stream', async (req: Request, res: Response, next: NextFunction) => {
+  app.get('/labels', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { stream } = req.params;
-      if (!isValidStream(stream)) {
-        throw new ValidationError(`Unknown stream: ${stream}`);
+      const type = req.query.type;
+      if (!isValidType(type)) {
+        throw new ValidationError('type query param must be FOOD or DRINK');
       }
-      const cleaned = validateEntryPayload(stream, req.body);
       const data = await store.readData();
-      const { data: nextData, entry } = addEntry(data, stream, cleaned, {
+      res.json(recentLabels(data, type, now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/entries/:role', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { role } = req.params;
+      if (!isValidRole(role)) {
+        throw new ValidationError(`Unknown role: ${role}`);
+      }
+      const data = await store.readData();
+      const cleaned = validateEntryPayload(role, req.body, data);
+      const { data: nextData, entry } = addEntry(data, role, cleaned, {
         id: idGenerator(),
         timestamp: now().toISOString(),
       });
@@ -69,31 +76,33 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
     }
   });
 
-  app.patch('/entries/:stream/:id', async (req: Request, res: Response, next: NextFunction) => {
+  app.patch('/entries/:role/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { stream, id } = req.params;
-      if (!isValidStream(stream)) {
-        throw new ValidationError(`Unknown stream: ${stream}`);
+      const { role, id } = req.params;
+      if (!isValidRole(role)) {
+        throw new ValidationError(`Unknown role: ${role}`);
       }
-      const cleaned = validateEntryPayload(stream, req.body);
       const data = await store.readData();
-      const nextData = updateEntry(data, stream, id, cleaned);
+      if (!data[role].some((e) => e.id === id)) {
+        throw new NotFoundError(`No ${role} entry with id ${id}`);
+      }
+      const cleaned = validateEntryPayload(role, req.body, data, { excludeId: id });
+      const nextData = updateEntry(data, role, id, cleaned);
       await store.writeData(nextData);
-      const key = STREAM_TO_KEY[stream];
-      res.status(200).json(nextData[key].find((e) => e.id === id));
+      res.status(200).json(nextData[role].find((e) => e.id === id));
     } catch (error) {
       next(error);
     }
   });
 
-  app.delete('/entries/:stream/:id', async (req: Request, res: Response, next: NextFunction) => {
+  app.delete('/entries/:role/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { stream, id } = req.params;
-      if (!isValidStream(stream)) {
-        throw new ValidationError(`Unknown stream: ${stream}`);
+      const { role, id } = req.params;
+      if (!isValidRole(role)) {
+        throw new ValidationError(`Unknown role: ${role}`);
       }
       const data = await store.readData();
-      const nextData = deleteEntry(data, stream, id);
+      const nextData = deleteEntry(data, role, id);
       await store.writeData(nextData);
       res.status(204).end();
     } catch (error) {

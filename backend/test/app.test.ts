@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { emptyData, type Data } from '../src/entries';
+import { emptyData, addEntry, type Data } from '../src/entries';
 import type { Store } from '../src/store';
 
 function fakeStore(initialData: Data = emptyData()): Store & { _getData: () => Data } {
@@ -15,8 +15,8 @@ function fakeStore(initialData: Data = emptyData()): Store & { _getData: () => D
   };
 }
 
-describe('POST /entries/:stream', () => {
-  it('creates a food-prepared entry and persists it', async () => {
+describe('POST /entries/:role', () => {
+  it('creates a prepared entry and persists it', async () => {
     const store = fakeStore();
     const app = createApp({
       store,
@@ -25,51 +25,94 @@ describe('POST /entries/:stream', () => {
     });
 
     const response = await request(app)
-      .post('/entries/food-prepared')
-      .send({ description: 'Chicken pate', amountGrams: 50 });
+      .post('/entries/prepared')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       id: 'fixed-id',
       timestamp: '2026-07-27T10:00:00.000Z',
-      description: 'Chicken pate',
-      amountGrams: 50,
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 50,
     });
-    expect(store._getData().foodPrepared).toEqual([response.body]);
+    expect(store._getData().prepared).toEqual([response.body]);
   });
 
   it('returns 400 for an invalid payload', async () => {
     const store = fakeStore();
     const app = createApp({ store });
 
-    const response = await request(app).post('/entries/food-eaten').send({});
+    const response = await request(app).post('/entries/prepared').send({});
 
     expect(response.status).toBe(400);
   });
 
-  it('returns 400 for an unknown stream', async () => {
+  it('returns 400 for an unknown role', async () => {
     const store = fakeStore();
     const app = createApp({ store });
 
     const response = await request(app)
-      .post('/entries/not-a-stream')
-      .send({ amountGrams: 1 });
+      .post('/entries/not-a-role')
+      .send({ type: 'FOOD', description: 'x', nettoWeightGrams: 1 });
 
     expect(response.status).toBe(400);
   });
+
+  it('returns 400 for a consumed entry whose label is not recent', async () => {
+    const store = fakeStore();
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .post('/entries/consumed')
+      .send({ type: 'FOOD', description: 'Unknown', nettoWeightGrams: 10 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('chains a brutto consumed entry to its prepared checkpoint', async () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T20:00:00.000Z' }
+    ));
+    const store = fakeStore(data);
+    const app = createApp({
+      store,
+      now: () => new Date('2026-07-28T07:00:00.000Z'),
+      idGenerator: () => 'b',
+    });
+
+    const response = await request(app)
+      .post('/entries/consumed')
+      .send({ type: 'FOOD', description: 'Dry food', grossWeightGrams: 180 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.nettoWeightGrams).toBe(70);
+  });
 });
 
-describe('PATCH and DELETE /entries/:stream/:id', () => {
+describe('PATCH and DELETE /entries/:role/:id', () => {
   it('updates an existing entry', async () => {
     const data = emptyData();
-    data.foodEaten.push({ id: 'e1', timestamp: '2026-07-27T10:00:00.000Z', amountGrams: 30 });
+    data.consumed.push({
+      id: 'e1',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
     const store = fakeStore(data);
     const app = createApp({ store });
 
-    const response = await request(app).patch('/entries/food-eaten/e1').send({ amountGrams: 45 });
+    const response = await request(app)
+      .patch('/entries/consumed/e1')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 45 });
 
     expect(response.status).toBe(200);
-    expect(response.body.amountGrams).toBe(45);
+    expect(response.body.nettoWeightGrams).toBe(45);
   });
 
   it('returns 404 updating a missing entry', async () => {
@@ -77,39 +120,57 @@ describe('PATCH and DELETE /entries/:stream/:id', () => {
     const app = createApp({ store });
 
     const response = await request(app)
-      .patch('/entries/food-eaten/missing')
-      .send({ amountGrams: 45 });
+      .patch('/entries/consumed/missing')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 45 });
 
     expect(response.status).toBe(404);
   });
 
   it('deletes an existing entry', async () => {
     const data = emptyData();
-    data.fluidDrunk.push({ id: 'd1', timestamp: '2026-07-27T10:00:00.000Z', amountGrams: 20 });
+    data.consumed.push({
+      id: 'd1',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'DRINK',
+      description: 'Water',
+      nettoWeightGrams: 20,
+    });
     const store = fakeStore(data);
     const app = createApp({ store });
 
-    const response = await request(app).delete('/entries/fluid-drunk/d1');
+    const response = await request(app).delete('/entries/consumed/d1');
 
     expect(response.status).toBe(204);
-    expect(store._getData().fluidDrunk).toEqual([]);
+    expect(store._getData().consumed).toEqual([]);
   });
 
   it('returns 404 deleting a missing entry', async () => {
     const store = fakeStore();
     const app = createApp({ store });
 
-    const response = await request(app).delete('/entries/fluid-drunk/missing');
+    const response = await request(app).delete('/entries/consumed/missing');
 
     expect(response.status).toBe(404);
   });
 });
 
 describe('GET /entries', () => {
-  it('defaults to entries for today', async () => {
+  it('defaults to entries for today, tagged with role', async () => {
     const data = emptyData();
-    data.foodEaten.push({ id: 'a', timestamp: '2026-07-27T10:00:00.000Z', amountGrams: 30 });
-    data.foodEaten.push({ id: 'b', timestamp: '2026-07-26T10:00:00.000Z', amountGrams: 10 });
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    data.consumed.push({
+      id: 'b',
+      timestamp: '2026-07-26T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 10,
+    });
     const store = fakeStore(data);
     const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
 
@@ -117,12 +178,25 @@ describe('GET /entries', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
+    expect(response.body[0].role).toBe('consumed');
   });
 
   it('honors an explicit ?date= query param', async () => {
     const data = emptyData();
-    data.foodEaten.push({ id: 'a', timestamp: '2026-07-27T10:00:00.000Z', amountGrams: 30 });
-    data.foodEaten.push({ id: 'b', timestamp: '2026-07-26T10:00:00.000Z', amountGrams: 10 });
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    data.consumed.push({
+      id: 'b',
+      timestamp: '2026-07-26T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 10,
+    });
     const store = fakeStore(data);
     const app = createApp({ store });
 
@@ -135,13 +209,48 @@ describe('GET /entries', () => {
 describe('GET /summary', () => {
   it('returns per-day totals', async () => {
     const data = emptyData();
-    data.foodEaten.push({ id: 'a', timestamp: '2026-07-27T10:00:00.000Z', amountGrams: 30 });
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
     const store = fakeStore(data);
     const app = createApp({ store });
 
     const response = await request(app).get('/summary');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([{ date: '2026-07-27', foodEatenGrams: 30, fluidDrunkGrams: 0 }]);
+    expect(response.body).toEqual([{ date: '2026-07-27', foodConsumedGrams: 30, drinkConsumedGrams: 0 }]);
+  });
+});
+
+describe('GET /labels', () => {
+  it('returns recent labels for the given type', async () => {
+    const data = emptyData();
+    data.prepared.push({
+      id: 'a',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 50,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
+
+    const response = await request(app).get('/labels?type=FOOD');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(['Dry food']);
+  });
+
+  it('returns 400 for a missing or invalid type', async () => {
+    const store = fakeStore();
+    const app = createApp({ store });
+
+    const response = await request(app).get('/labels');
+
+    expect(response.status).toBe(400);
   });
 });
