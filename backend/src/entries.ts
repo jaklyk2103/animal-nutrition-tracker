@@ -30,10 +30,15 @@ export interface Data {
   consumed: Entry[];
 }
 
+export interface LabelAmount {
+  description: string;
+  grams: number;
+}
+
 export interface SummaryRow {
   date: string;
-  foodConsumedGrams: number;
-  drinkConsumedGrams: number;
+  food: LabelAmount[];
+  drink: LabelAmount[];
 }
 
 export function isValidRole(role: string): role is Role {
@@ -204,13 +209,27 @@ export function entriesForDate(data: Data, dateStr: string): EntryWithRole[] {
 }
 
 export function computeSummary(data: Data): SummaryRow[] {
-  const totals = new Map<string, SummaryRow>();
+  const byDate = new Map<string, { food: Map<string, number>; drink: Map<string, number> }>();
+
   for (const entry of data.consumed) {
     const date = entry.timestamp.slice(0, 10);
-    const row = totals.get(date) ?? { date, foodConsumedGrams: 0, drinkConsumedGrams: 0 };
-    const field = entry.type === 'FOOD' ? 'foodConsumedGrams' : 'drinkConsumedGrams';
-    row[field] += entry.nettoWeightGrams ?? 0;
-    totals.set(date, row);
+    const bucket = byDate.get(date) ?? { food: new Map<string, number>(), drink: new Map<string, number>() };
+    const labelMap = entry.type === 'FOOD' ? bucket.food : bucket.drink;
+    labelMap.set(entry.description, (labelMap.get(entry.description) ?? 0) + (entry.nettoWeightGrams ?? 0));
+    byDate.set(date, bucket);
   }
-  return [...totals.values()].sort((a, b) => b.date.localeCompare(a.date));
+
+  function toSortedLabelAmounts(labelMap: Map<string, number>): LabelAmount[] {
+    return [...labelMap.entries()]
+      .map(([description, grams]) => ({ description, grams }))
+      .sort((a, b) => b.grams - a.grams);
+  }
+
+  return [...byDate.entries()]
+    .map(([date, bucket]) => ({
+      date,
+      food: toSortedLabelAmounts(bucket.food),
+      drink: toSortedLabelAmounts(bucket.drink),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

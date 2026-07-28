@@ -382,31 +382,66 @@ describe('entriesForDate', () => {
 });
 
 describe('computeSummary', () => {
-  it('sums consumed nettoWeightGrams per day, split by type, sorted descending', () => {
+  it('groups consumed entries by label per day, sorted by grams descending, days sorted descending', () => {
     let data = emptyData();
     ({ data } = addEntry(
       data,
       'consumed',
-      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 },
-      { id: 'a', timestamp: '2026-07-26T10:00:00.000Z' }
-    ));
-    ({ data } = addEntry(
-      data,
-      'consumed',
       { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 20 },
-      { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
+      { id: 'a', timestamp: '2026-07-27T10:00:00.000Z' }
     ));
     ({ data } = addEntry(
       data,
       'consumed',
-      { type: 'DRINK', description: 'Water', nettoWeightGrams: 15 },
-      { id: 'c', timestamp: '2026-07-27T11:00:00.000Z' }
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 15 },
+      { id: 'b', timestamp: '2026-07-27T18:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Wet food', nettoWeightGrams: 70 },
+      { id: 'c', timestamp: '2026-07-27T12:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'DRINK', description: 'Water', nettoWeightGrams: 120 },
+      { id: 'd', timestamp: '2026-07-27T09:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 42 },
+      { id: 'e', timestamp: '2026-07-26T10:00:00.000Z' }
     ));
 
     const summary = computeSummary(data);
     expect(summary).toEqual([
-      { date: '2026-07-27', foodConsumedGrams: 20, drinkConsumedGrams: 15 },
-      { date: '2026-07-26', foodConsumedGrams: 30, drinkConsumedGrams: 0 },
+      {
+        date: '2026-07-27',
+        food: [
+          { description: 'Wet food', grams: 70 },
+          { description: 'Dry food', grams: 35 },
+        ],
+        drink: [{ description: 'Water', grams: 120 }],
+      },
+      {
+        date: '2026-07-26',
+        food: [{ description: 'Dry food', grams: 42 }],
+        drink: [],
+      },
     ]);
+  });
+
+  it('omits prepared entries from the summary entirely', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 200 },
+      { id: 'a', timestamp: '2026-07-27T08:00:00.000Z' }
+    ));
+    const summary = computeSummary(data);
+    expect(summary).toEqual([]);
   });
 });

@@ -207,7 +207,7 @@ describe('GET /entries', () => {
 });
 
 describe('GET /summary', () => {
-  it('returns per-day totals', async () => {
+  it('returns per-day, per-label totals', async () => {
     const data = emptyData();
     data.consumed.push({
       id: 'a',
@@ -222,7 +222,9 @@ describe('GET /summary', () => {
     const response = await request(app).get('/summary');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([{ date: '2026-07-27', foodConsumedGrams: 30, drinkConsumedGrams: 0 }]);
+    expect(response.body).toEqual([
+      { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+    ]);
   });
 });
 
