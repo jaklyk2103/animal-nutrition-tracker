@@ -1,0 +1,42 @@
+export const en = {
+  nav: {
+    today: 'Today',
+    history: 'History',
+  },
+  form: {
+    logPrepared: 'Log prepared',
+    logConsumed: 'Log consumed',
+    type: 'Type',
+    typeFood: 'Food',
+    typeDrink: 'Drink',
+    description: 'Description',
+    selectLabel: 'Select a label',
+    bowlAndContent: 'Bowl + content',
+    grossWeight: 'Gross weight (g)',
+    amount: 'Amount (g)',
+    mostRecentPrepared: 'Most recent',
+  },
+  summary: {
+    food: 'Food',
+    drink: 'Drink',
+    noneLogged: 'None logged',
+  },
+  history: {
+    heading: 'History',
+  },
+  entryList: {
+    edit: 'Edit',
+    delete: 'Delete',
+    editPrompt: 'New amount (g):',
+  },
+  errors: {
+    loadData: 'Failed to load data',
+    saveEntry: 'Failed to save entry',
+    updateEntry: 'Failed to update entry',
+    deleteEntry: 'Failed to delete entry',
+    loadHistory: 'Failed to load history',
+    loadEntries: 'Failed to load entries',
+  },
+} as const;
+
+export type Strings = typeof en;
