@@ -143,6 +143,7 @@ vite.config.ts.timestamp-*
 .vite/
 
 docs/superpowers/
+.superpowers/
 
 # CDK
 infra/cdk.out/
