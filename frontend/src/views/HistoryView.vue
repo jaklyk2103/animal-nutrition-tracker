@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { getSummary, type SummaryRow } from '../api/client';
+import DaySummary from '../components/DaySummary.vue';
+import { strings } from '../strings';
 
 const summary = ref<SummaryRow[]>([]);
 const error = ref('');
@@ -9,38 +11,15 @@ onMounted(async () => {
   try {
     summary.value = await getSummary();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load history';
+    error.value = err instanceof Error ? err.message : strings.errors.loadHistory;
   }
 });
 </script>
 
 <template>
-  <div>
-    <h2>History</h2>
-    <p v-if="error" class="error">{{ error }}</p>
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Food consumed (g)</th>
-          <th>Drink consumed (g)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in summary" :key="row.date">
-          <td>
-            <router-link :to="{ name: 'day-detail', params: { date: row.date } }">{{ row.date }}</router-link>
-          </td>
-          <td>{{ row.foodConsumedGrams }}</td>
-          <td>{{ row.drinkConsumedGrams }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="space-y-4">
+    <h2 class="text-lg font-semibold text-slate-900">{{ strings.history.heading }}</h2>
+    <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
+    <DaySummary v-for="row in summary" :key="row.date" :date="row.date" :food="row.food" :drink="row.drink" />
   </div>
 </template>
-
-<style scoped>
-.error {
-  color: #b91c1c;
-}
-</style>
