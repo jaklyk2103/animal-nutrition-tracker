@@ -1,23 +1,19 @@
-export const STREAMS = ['food-prepared', 'food-eaten', 'fluid-poured', 'fluid-drunk'] as const;
-export type Stream = (typeof STREAMS)[number];
+export const ROLES = ['prepared', 'consumed'] as const;
+export type Role = (typeof ROLES)[number];
 
-type StreamKey = 'foodPrepared' | 'foodEaten' | 'fluidPoured' | 'fluidDrunk';
+export const TYPES = ['FOOD', 'DRINK'] as const;
+export type EntryType = (typeof TYPES)[number];
 
-const STREAM_TO_KEY: Record<Stream, StreamKey> = {
-  'food-prepared': 'foodPrepared',
-  'food-eaten': 'foodEaten',
-  'fluid-poured': 'fluidPoured',
-  'fluid-drunk': 'fluidDrunk',
-};
-
-const STREAMS_WITH_DESCRIPTION = new Set<Stream>(['food-prepared', 'fluid-poured']);
+export const RECENT_LABEL_WINDOW_HOURS = 24;
 
 export class ValidationError extends Error {}
 export class NotFoundError extends Error {}
 
 export interface EntryPayload {
-  description?: string;
-  amountGrams: number;
+  type: EntryType;
+  description: string;
+  nettoWeightGrams?: number;
+  grossWeightGrams?: number;
 }
 
 export interface Entry extends EntryPayload {
@@ -25,109 +21,190 @@ export interface Entry extends EntryPayload {
   timestamp: string;
 }
 
-export interface EntryWithStream extends Entry {
-  stream: Stream;
+export interface EntryWithRole extends Entry {
+  role: Role;
 }
 
 export interface Data {
-  foodPrepared: Entry[];
-  foodEaten: Entry[];
-  fluidPoured: Entry[];
-  fluidDrunk: Entry[];
+  prepared: Entry[];
+  consumed: Entry[];
 }
 
 export interface SummaryRow {
   date: string;
-  foodEatenGrams: number;
-  fluidDrunkGrams: number;
+  foodConsumedGrams: number;
+  drinkConsumedGrams: number;
 }
 
-export function isValidStream(stream: string): stream is Stream {
-  return (STREAMS as readonly string[]).includes(stream);
+export function isValidRole(role: string): role is Role {
+  return (ROLES as readonly string[]).includes(role);
 }
 
-export function validateEntryPayload(stream: string, payload: unknown): EntryPayload {
-  if (!isValidStream(stream)) {
-    throw new ValidationError(`Unknown stream: ${stream}`);
-  }
-  const { amountGrams, description } = (payload ?? {}) as Record<string, unknown>;
-
-  if (typeof amountGrams !== 'number' || !Number.isFinite(amountGrams) || amountGrams <= 0) {
-    throw new ValidationError('amountGrams must be a positive number');
-  }
-
-  if (STREAMS_WITH_DESCRIPTION.has(stream)) {
-    if (typeof description !== 'string' || description.trim() === '') {
-      throw new ValidationError('description is required and must be a non-empty string');
-    }
-    return { description: description.trim(), amountGrams };
-  }
-
-  return { amountGrams };
+export function isValidType(type: unknown): type is EntryType {
+  return type === 'FOOD' || type === 'DRINK';
 }
 
 export function emptyData(): Data {
-  return { foodPrepared: [], foodEaten: [], fluidPoured: [], fluidDrunk: [] };
+  return { prepared: [], consumed: [] };
+}
+
+function allEntries(data: Data): EntryWithRole[] {
+  return [
+    ...data.prepared.map((e) => ({ ...e, role: 'prepared' as const })),
+    ...data.consumed.map((e) => ({ ...e, role: 'consumed' as const })),
+  ];
+}
+
+export function recentLabels(
+  data: Data,
+  type: EntryType,
+  now: Date,
+  windowHours: number = RECENT_LABEL_WINDOW_HOURS
+): string[] {
+  const cutoff = new Date(now.getTime() - windowHours * 60 * 60 * 1000).toISOString();
+  const sorted = allEntries(data)
+    .filter((e) => e.type === type && e.timestamp >= cutoff)
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const seen: string[] = [];
+  for (const e of sorted) {
+    if (!seen.includes(e.description)) {
+      seen.push(e.description);
+    }
+  }
+  return seen;
+}
+
+function findChainPredecessor(
+  data: Data,
+  type: EntryType,
+  description: string,
+  excludeId?: string
+): Entry | undefined {
+  const candidates = allEntries(data)
+    .filter(
+      (e) =>
+        e.type === type &&
+        e.description === description &&
+        e.grossWeightGrams !== undefined &&
+        e.id !== excludeId
+    )
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  return candidates[0];
+}
+
+export function validateEntryPayload(
+  role: string,
+  payload: unknown,
+  data: Data,
+  options: { excludeId?: string } = {}
+): EntryPayload {
+  if (!isValidRole(role)) {
+    throw new ValidationError(`Unknown role: ${role}`);
+  }
+  const { type, description, nettoWeightGrams, grossWeightGrams } = (payload ?? {}) as Record<
+    string,
+    unknown
+  >;
+
+  if (!isValidType(type)) {
+    throw new ValidationError('type must be FOOD or DRINK');
+  }
+  if (typeof description !== 'string' || description.trim() === '') {
+    throw new ValidationError('description is required and must be a non-empty string');
+  }
+  const trimmedDescription = description.trim();
+
+  const hasNetto = nettoWeightGrams !== undefined;
+  const hasGross = grossWeightGrams !== undefined;
+  if (hasNetto === hasGross) {
+    throw new ValidationError('exactly one of nettoWeightGrams or grossWeightGrams is required');
+  }
+
+  if (hasNetto && (typeof nettoWeightGrams !== 'number' || !Number.isFinite(nettoWeightGrams) || nettoWeightGrams <= 0)) {
+    throw new ValidationError('nettoWeightGrams must be a positive number');
+  }
+  if (hasGross && (typeof grossWeightGrams !== 'number' || !Number.isFinite(grossWeightGrams) || grossWeightGrams <= 0)) {
+    throw new ValidationError('grossWeightGrams must be a positive number');
+  }
+
+  if (role === 'consumed') {
+    const labels = recentLabels(data, type, new Date());
+    if (!labels.includes(trimmedDescription)) {
+      throw new ValidationError(`description must match a recently used ${type} label`);
+    }
+  }
+
+  if (hasGross && role === 'consumed') {
+    const predecessor = findChainPredecessor(data, type, trimmedDescription, options.excludeId);
+    if (!predecessor) {
+      throw new ValidationError(
+        'no previous gross-weight reading found for this label — log a prepared entry with gross weight first, or use netto'
+      );
+    }
+    const computedNetto = predecessor.grossWeightGrams! - (grossWeightGrams as number);
+    if (computedNetto < 0) {
+      throw new ValidationError('computed consumption is negative — check the weights entered');
+    }
+    return {
+      type,
+      description: trimmedDescription,
+      nettoWeightGrams: computedNetto,
+      grossWeightGrams: grossWeightGrams as number,
+    };
+  }
+
+  if (hasGross) {
+    return { type, description: trimmedDescription, grossWeightGrams: grossWeightGrams as number };
+  }
+
+  return { type, description: trimmedDescription, nettoWeightGrams: nettoWeightGrams as number };
 }
 
 export function addEntry(
   data: Data,
-  stream: Stream,
+  role: Role,
   cleanedPayload: EntryPayload,
   { id, timestamp }: { id: string; timestamp: string }
 ): { data: Data; entry: Entry } {
-  const key = STREAM_TO_KEY[stream];
   const entry: Entry = { id, timestamp, ...cleanedPayload };
-  const next: Data = { ...data, [key]: [...data[key], entry] };
+  const next: Data = { ...data, [role]: [...data[role], entry] };
   return { data: next, entry };
 }
 
-export function updateEntry(data: Data, stream: Stream, id: string, cleanedPayload: EntryPayload): Data {
-  const key = STREAM_TO_KEY[stream];
-  const index = data[key].findIndex((e) => e.id === id);
+export function updateEntry(data: Data, role: Role, id: string, cleanedPayload: EntryPayload): Data {
+  const index = data[role].findIndex((e) => e.id === id);
   if (index === -1) {
-    throw new NotFoundError(`No ${stream} entry with id ${id}`);
+    throw new NotFoundError(`No ${role} entry with id ${id}`);
   }
-  const updatedEntry: Entry = { ...data[key][index], ...cleanedPayload };
-  const nextList = [...data[key]];
+  const updatedEntry: Entry = { id, timestamp: data[role][index].timestamp, ...cleanedPayload };
+  const nextList = [...data[role]];
   nextList[index] = updatedEntry;
-  return { ...data, [key]: nextList };
+  return { ...data, [role]: nextList };
 }
 
-export function deleteEntry(data: Data, stream: Stream, id: string): Data {
-  const key = STREAM_TO_KEY[stream];
-  const index = data[key].findIndex((e) => e.id === id);
+export function deleteEntry(data: Data, role: Role, id: string): Data {
+  const index = data[role].findIndex((e) => e.id === id);
   if (index === -1) {
-    throw new NotFoundError(`No ${stream} entry with id ${id}`);
+    throw new NotFoundError(`No ${role} entry with id ${id}`);
   }
-  const nextList = data[key].filter((e) => e.id !== id);
-  return { ...data, [key]: nextList };
+  const nextList = data[role].filter((e) => e.id !== id);
+  return { ...data, [role]: nextList };
 }
 
-export function entriesForDate(data: Data, dateStr: string): EntryWithStream[] {
-  const merged: EntryWithStream[] = STREAMS.flatMap((stream) =>
-    data[STREAM_TO_KEY[stream]]
-      .filter((e) => e.timestamp.startsWith(dateStr))
-      .map((e) => ({ ...e, stream }))
-  );
+export function entriesForDate(data: Data, dateStr: string): EntryWithRole[] {
+  const merged = allEntries(data).filter((e) => e.timestamp.startsWith(dateStr));
   merged.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   return merged;
 }
 
 export function computeSummary(data: Data): SummaryRow[] {
   const totals = new Map<string, SummaryRow>();
-
-  const addTo = (list: Entry[], field: 'foodEatenGrams' | 'fluidDrunkGrams') => {
-    for (const entry of list) {
-      const date = entry.timestamp.slice(0, 10);
-      const row = totals.get(date) ?? { date, foodEatenGrams: 0, fluidDrunkGrams: 0 };
-      row[field] += entry.amountGrams;
-      totals.set(date, row);
-    }
-  };
-
-  addTo(data.foodEaten, 'foodEatenGrams');
-  addTo(data.fluidDrunk, 'fluidDrunkGrams');
-
+  for (const entry of data.consumed) {
+    const date = entry.timestamp.slice(0, 10);
+    const row = totals.get(date) ?? { date, foodConsumedGrams: 0, drinkConsumedGrams: 0 };
+    const field = entry.type === 'FOOD' ? 'foodConsumedGrams' : 'drinkConsumedGrams';
+    row[field] += entry.nettoWeightGrams ?? 0;
+    totals.set(date, row);
+  }
   return [...totals.values()].sort((a, b) => b.date.localeCompare(a.date));
 }

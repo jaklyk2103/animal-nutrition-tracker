@@ -1,187 +1,393 @@
 import { describe, it, expect } from 'vitest';
 import {
-  STREAMS,
-  isValidStream,
+  ROLES,
+  isValidRole,
+  isValidType,
   ValidationError,
   NotFoundError,
-  validateEntryPayload,
   emptyData,
+  recentLabels,
+  validateEntryPayload,
   addEntry,
   updateEntry,
   deleteEntry,
   entriesForDate,
   computeSummary,
+  type Data,
 } from '../src/entries';
 
-describe('isValidStream', () => {
-  it('accepts all four known streams', () => {
-    for (const stream of STREAMS) {
-      expect(isValidStream(stream)).toBe(true);
+describe('isValidRole / isValidType', () => {
+  it('accepts prepared and consumed', () => {
+    for (const role of ROLES) {
+      expect(isValidRole(role)).toBe(true);
     }
   });
 
-  it('rejects unknown streams', () => {
-    expect(isValidStream('not-a-stream')).toBe(false);
+  it('rejects unknown roles', () => {
+    expect(isValidRole('not-a-role')).toBe(false);
+  });
+
+  it('accepts FOOD and DRINK, rejects anything else', () => {
+    expect(isValidType('FOOD')).toBe(true);
+    expect(isValidType('DRINK')).toBe(true);
+    expect(isValidType('food')).toBe(false);
+    expect(isValidType(undefined)).toBe(false);
+  });
+});
+
+describe('recentLabels', () => {
+  it('returns distinct descriptions for the type, most recent first, within the window', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: '2026-07-27T08:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Wet food', nettoWeightGrams: 30 },
+      { id: 'b', timestamp: '2026-07-27T20:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 10 },
+      { id: 'c', timestamp: '2026-07-27T21:00:00.000Z' }
+    ));
+
+    const now = new Date('2026-07-28T00:00:00.000Z');
+    expect(recentLabels(data, 'FOOD', now)).toEqual(['Dry food', 'Wet food']);
+  });
+
+  it('excludes descriptions outside the window', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Stale food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: '2026-07-25T08:00:00.000Z' }
+    ));
+    const now = new Date('2026-07-28T00:00:00.000Z');
+    expect(recentLabels(data, 'FOOD', now, 24)).toEqual([]);
+  });
+
+  it('filters by type', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'DRINK', description: 'Water', nettoWeightGrams: 100 },
+      { id: 'a', timestamp: '2026-07-27T08:00:00.000Z' }
+    ));
+    const now = new Date('2026-07-27T09:00:00.000Z');
+    expect(recentLabels(data, 'FOOD', now)).toEqual([]);
+    expect(recentLabels(data, 'DRINK', now)).toEqual(['Water']);
   });
 });
 
 describe('validateEntryPayload', () => {
-  it('requires description and amountGrams for food-prepared', () => {
-    const cleaned = validateEntryPayload('food-prepared', {
-      description: 'Chicken pate',
-      amountGrams: 50,
+  const data = emptyData();
+
+  it('accepts a netto prepared entry with free-text description', () => {
+    const cleaned = validateEntryPayload(
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      data
+    );
+    expect(cleaned).toEqual({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
+  });
+
+  it('rejects missing type', () => {
+    expect(() =>
+      validateEntryPayload('prepared', { description: 'Dry food', nettoWeightGrams: 50 }, data)
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects missing/empty description', () => {
+    expect(() =>
+      validateEntryPayload('prepared', { type: 'FOOD', nettoWeightGrams: 50 }, data)
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateEntryPayload('prepared', { type: 'FOOD', description: '  ', nettoWeightGrams: 50 }, data)
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects when neither or both weight fields are provided', () => {
+    expect(() =>
+      validateEntryPayload('prepared', { type: 'FOOD', description: 'Dry food' }, data)
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateEntryPayload(
+        'prepared',
+        { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 1, grossWeightGrams: 2 },
+        data
+      )
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects non-positive weight values', () => {
+    expect(() =>
+      validateEntryPayload('prepared', { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 0 }, data)
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a consumed entry whose description is not a recent label', () => {
+    expect(() =>
+      validateEntryPayload('consumed', { type: 'FOOD', description: 'Unknown', nettoWeightGrams: 10 }, data)
+    ).toThrow(ValidationError);
+  });
+
+  it('accepts a consumed entry whose description matches a recent label', () => {
+    let withPrepared = emptyData();
+    ({ data: withPrepared } = addEntry(
+      withPrepared,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: new Date().toISOString() }
+    ));
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 10 },
+      withPrepared
+    );
+    expect(cleaned).toEqual({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 10 });
+  });
+
+  it('stores a brutto prepared entry as a checkpoint with no nettoWeightGrams', () => {
+    const cleaned = validateEntryPayload(
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      data
+    );
+    expect(cleaned).toEqual({ type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 });
+  });
+
+  it('computes nettoWeightGrams for a brutto consumed entry by chaining to the prior gross checkpoint', () => {
+    let chainData = emptyData();
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T20:00:00.000Z' }
+    ));
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 180 },
+      chainData
+    );
+    expect(cleaned).toEqual({
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 70,
+      grossWeightGrams: 180,
     });
-    expect(cleaned).toEqual({ description: 'Chicken pate', amountGrams: 50 });
   });
 
-  it('throws ValidationError when food-prepared is missing description', () => {
-    expect(() => validateEntryPayload('food-prepared', { amountGrams: 50 })).toThrow(
-      ValidationError
+  it('chains a second brutto consumed entry off the first consumed checkpoint', () => {
+    let chainData = emptyData();
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T20:00:00.000Z' }
+    ));
+    ({ data: chainData } = addEntry(
+      chainData,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 70, grossWeightGrams: 180 },
+      { id: 'b', timestamp: '2026-07-28T07:00:00.000Z' }
+    ));
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 140 },
+      chainData
     );
+    expect(cleaned.nettoWeightGrams).toBe(40);
   });
 
-  it('requires only amountGrams for food-eaten', () => {
-    const cleaned = validateEntryPayload('food-eaten', { amountGrams: 30 });
-    expect(cleaned).toEqual({ amountGrams: 30 });
+  it('rejects a brutto consumed entry with no prior gross checkpoint', () => {
+    let withPrepared = emptyData();
+    ({ data: withPrepared } = addEntry(
+      withPrepared,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: new Date().toISOString() }
+    ));
+    expect(() =>
+      validateEntryPayload(
+        'consumed',
+        { type: 'FOOD', description: 'Dry food', grossWeightGrams: 180 },
+        withPrepared
+      )
+    ).toThrow(ValidationError);
   });
 
-  it('throws ValidationError for non-positive amountGrams', () => {
-    expect(() => validateEntryPayload('food-eaten', { amountGrams: 0 })).toThrow(
-      ValidationError
-    );
-    expect(() => validateEntryPayload('food-eaten', { amountGrams: -5 })).toThrow(
-      ValidationError
-    );
+  it('rejects a brutto consumed entry that would compute a negative consumption', () => {
+    let chainData = emptyData();
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 100 },
+      { id: 'a', timestamp: new Date().toISOString() }
+    ));
+    expect(() =>
+      validateEntryPayload(
+        'consumed',
+        { type: 'FOOD', description: 'Dry food', grossWeightGrams: 150 },
+        chainData
+      )
+    ).toThrow(ValidationError);
   });
 
-  it('throws ValidationError for non-numeric amountGrams', () => {
-    expect(() => validateEntryPayload('food-eaten', { amountGrams: 'lots' })).toThrow(
-      ValidationError
+  it('excludes the entry being edited from the chain lookup via excludeId', () => {
+    let chainData = emptyData();
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T20:00:00.000Z' }
+    ));
+    ({ data: chainData } = addEntry(
+      chainData,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 70, grossWeightGrams: 180 },
+      { id: 'b', timestamp: '2026-07-28T07:00:00.000Z' }
+    ));
+    // Editing entry 'b' itself: excluding it means chaining against 'a' (250), not itself.
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 190 },
+      chainData,
+      { excludeId: 'b' }
     );
-  });
-
-  it('throws ValidationError for unknown stream', () => {
-    expect(() => validateEntryPayload('unknown', { amountGrams: 1 })).toThrow(
-      ValidationError
-    );
+    expect(cleaned.nettoWeightGrams).toBe(60);
   });
 });
 
 describe('addEntry / updateEntry / deleteEntry', () => {
-  it('adds an entry to the correct stream with id and timestamp', () => {
+  it('adds an entry to the correct role array', () => {
     const data = emptyData();
     const { data: next, entry } = addEntry(
       data,
-      'food-prepared',
-      { description: 'Chicken pate', amountGrams: 50 },
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
       { id: 'id-1', timestamp: '2026-07-27T10:00:00.000Z' }
     );
     expect(entry).toEqual({
       id: 'id-1',
       timestamp: '2026-07-27T10:00:00.000Z',
-      description: 'Chicken pate',
-      amountGrams: 50,
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 50,
     });
-    expect(next.foodPrepared).toEqual([entry]);
-    expect(data.foodPrepared).toEqual([]); // original untouched
+    expect(next.prepared).toEqual([entry]);
+    expect(data.prepared).toEqual([]);
   });
 
-  it('updates an existing entry by id', () => {
+  it('updates an existing entry by id, fully replacing its content but keeping id/timestamp', () => {
     let data = emptyData();
     ({ data } = addEntry(
       data,
-      'food-eaten',
-      { amountGrams: 30 },
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 },
       { id: 'id-2', timestamp: '2026-07-27T11:00:00.000Z' }
     ));
-    const updated = updateEntry(data, 'food-eaten', 'id-2', { amountGrams: 45 });
-    expect(updated.foodEaten[0]).toEqual({
+    const updated = updateEntry(data, 'consumed', 'id-2', {
+      type: 'FOOD',
+      description: 'Dry food',
+      grossWeightGrams: 180,
+    });
+    expect(updated.consumed[0]).toEqual({
       id: 'id-2',
       timestamp: '2026-07-27T11:00:00.000Z',
-      amountGrams: 45,
+      type: 'FOOD',
+      description: 'Dry food',
+      grossWeightGrams: 180,
     });
   });
 
   it('throws NotFoundError updating a missing id', () => {
     const data = emptyData();
-    expect(() => updateEntry(data, 'food-eaten', 'missing', { amountGrams: 1 })).toThrow(
-      NotFoundError
-    );
+    expect(() =>
+      updateEntry(data, 'consumed', 'missing', { type: 'FOOD', description: 'x', nettoWeightGrams: 1 })
+    ).toThrow(NotFoundError);
   });
 
   it('deletes an existing entry by id', () => {
     let data = emptyData();
     ({ data } = addEntry(
       data,
-      'fluid-drunk',
-      { amountGrams: 20 },
+      'consumed',
+      { type: 'DRINK', description: 'Water', nettoWeightGrams: 20 },
       { id: 'id-3', timestamp: '2026-07-27T12:00:00.000Z' }
     ));
-    const next = deleteEntry(data, 'fluid-drunk', 'id-3');
-    expect(next.fluidDrunk).toEqual([]);
+    const next = deleteEntry(data, 'consumed', 'id-3');
+    expect(next.consumed).toEqual([]);
   });
 
   it('throws NotFoundError deleting a missing id', () => {
     const data = emptyData();
-    expect(() => deleteEntry(data, 'fluid-drunk', 'missing')).toThrow(NotFoundError);
+    expect(() => deleteEntry(data, 'consumed', 'missing')).toThrow(NotFoundError);
   });
 });
 
 describe('entriesForDate', () => {
-  it('merges and sorts entries from all streams for the given date', () => {
+  it('merges and sorts prepared+consumed entries for the given date, tagged with role', () => {
     let data = emptyData();
     ({ data } = addEntry(
       data,
-      'food-prepared',
-      { description: 'Chicken pate', amountGrams: 50 },
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
       { id: 'a', timestamp: '2026-07-27T09:00:00.000Z' }
     ));
     ({ data } = addEntry(
       data,
-      'food-eaten',
-      { amountGrams: 30 },
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 },
       { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
     ));
     ({ data } = addEntry(
       data,
-      'fluid-poured',
-      { description: 'Water', amountGrams: 100 },
+      'prepared',
+      { type: 'DRINK', description: 'Water', nettoWeightGrams: 100 },
       { id: 'c', timestamp: '2026-07-26T08:00:00.000Z' }
     ));
 
     const result = entriesForDate(data, '2026-07-27');
     expect(result.map((e) => e.id)).toEqual(['a', 'b']);
-    expect(result[0].stream).toBe('food-prepared');
-    expect(result[1].stream).toBe('food-eaten');
+    expect(result[0].role).toBe('prepared');
+    expect(result[1].role).toBe('consumed');
   });
 });
 
 describe('computeSummary', () => {
-  it('sums foodEaten and fluidDrunk grams per day, sorted descending', () => {
+  it('sums consumed nettoWeightGrams per day, split by type, sorted descending', () => {
     let data = emptyData();
     ({ data } = addEntry(
       data,
-      'food-eaten',
-      { amountGrams: 30 },
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 },
       { id: 'a', timestamp: '2026-07-26T10:00:00.000Z' }
     ));
     ({ data } = addEntry(
       data,
-      'food-eaten',
-      { amountGrams: 20 },
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 20 },
       { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
     ));
     ({ data } = addEntry(
       data,
-      'fluid-drunk',
-      { amountGrams: 15 },
+      'consumed',
+      { type: 'DRINK', description: 'Water', nettoWeightGrams: 15 },
       { id: 'c', timestamp: '2026-07-27T11:00:00.000Z' }
     ));
 
     const summary = computeSummary(data);
     expect(summary).toEqual([
-      { date: '2026-07-27', foodEatenGrams: 20, fluidDrunkGrams: 15 },
-      { date: '2026-07-26', foodEatenGrams: 30, fluidDrunkGrams: 0 },
+      { date: '2026-07-27', foodConsumedGrams: 20, drinkConsumedGrams: 15 },
+      { date: '2026-07-26', foodConsumedGrams: 30, drinkConsumedGrams: 0 },
     ]);
   });
 });
