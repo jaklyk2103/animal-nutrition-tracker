@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { createStore } from '../src/store';
-import { emptyData } from '../src/entries';
+import { emptyData, addEntry } from '../src/entries';
 
 function fakeS3Client({ existingBody }: { existingBody?: string } = {}) {
   const putCalls: unknown[] = [];
@@ -33,12 +33,13 @@ describe('createStore', () => {
   });
 
   it('parses existing JSON from S3', async () => {
-    const existing = {
-      ...emptyData(),
-      foodPrepared: [
-        { id: '1', timestamp: '2026-07-27T00:00:00.000Z', description: 'Pate', amountGrams: 10 },
-      ],
-    };
+    let existing = emptyData();
+    ({ data: existing } = addEntry(
+      existing,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 10 },
+      { id: '1', timestamp: '2026-07-27T00:00:00.000Z' }
+    ));
     const s3Client = fakeS3Client({ existingBody: JSON.stringify(existing) });
     const store = createStore({ s3Client, bucket: 'my-bucket' });
     const data = await store.readData();
