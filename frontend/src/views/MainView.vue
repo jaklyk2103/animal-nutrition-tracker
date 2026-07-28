@@ -5,8 +5,6 @@ import {
   getSummary,
   getLabels,
   createEntry,
-  updateEntry as apiUpdateEntry,
-  deleteEntry as apiDeleteEntry,
   localDateString,
   type Entry,
   type EntryType,
@@ -15,6 +13,7 @@ import {
 import EntryForm from '../components/EntryForm.vue';
 import TodayTotals from '../components/TodayTotals.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
+import { useEntryEditing } from '../composables/useEntryEditing';
 
 const entries = ref<Entry[]>([]);
 const foodConsumedGrams = ref(0);
@@ -75,33 +74,9 @@ async function submit(
   }
 }
 
-async function handleEdit(entry: ListEntry) {
-  const current = entry.nettoWeightGrams ?? entry.grossWeightGrams ?? 0;
-  const input = Number(prompt('New amount (g):', String(current)));
-  if (!Number.isFinite(input) || input <= 0) return;
-  const type = entry.type as EntryType;
-  const payload =
-    entry.nettoWeightGrams !== undefined
-      ? { type, description: entry.description, nettoWeightGrams: input }
-      : { type, description: entry.description, grossWeightGrams: input };
-  try {
-    error.value = '';
-    await apiUpdateEntry(entry.role as Role, entry.id, payload);
-    await refresh();
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to update entry';
-  }
-}
-
-async function handleDelete({ role, id }: { role: string; id: string }) {
-  try {
-    error.value = '';
-    await apiDeleteEntry(role as Role, id);
-    await refresh();
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to delete entry';
-  }
-}
+const { handleEdit, handleDelete } = useEntryEditing(refresh, (msg) => {
+  error.value = msg;
+});
 
 onMounted(refresh);
 </script>

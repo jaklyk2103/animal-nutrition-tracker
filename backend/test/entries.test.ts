@@ -175,7 +175,8 @@ describe('validateEntryPayload', () => {
     const cleaned = validateEntryPayload(
       'consumed',
       { type: 'FOOD', description: 'Dry food', grossWeightGrams: 180 },
-      chainData
+      chainData,
+      { now: new Date('2026-07-28T00:00:00.000Z') }
     );
     expect(cleaned).toEqual({
       type: 'FOOD',
@@ -202,7 +203,8 @@ describe('validateEntryPayload', () => {
     const cleaned = validateEntryPayload(
       'consumed',
       { type: 'FOOD', description: 'Dry food', grossWeightGrams: 140 },
-      chainData
+      chainData,
+      { now: new Date('2026-07-28T08:00:00.000Z') }
     );
     expect(cleaned.nettoWeightGrams).toBe(40);
   });
@@ -260,9 +262,26 @@ describe('validateEntryPayload', () => {
       'consumed',
       { type: 'FOOD', description: 'Dry food', grossWeightGrams: 190 },
       chainData,
-      { excludeId: 'b' }
+      { excludeId: 'b', now: new Date('2026-07-28T08:00:00.000Z') }
     );
     expect(cleaned.nettoWeightGrams).toBe(60);
+  });
+
+  it('allows editing a consumed entry (excludeId, unchanged description) even when its timestamp is far outside the recency window', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Ancient food', nettoWeightGrams: 10 },
+      { id: 'old', timestamp: '2020-01-01T00:00:00.000Z' }
+    ));
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Ancient food', nettoWeightGrams: 25 },
+      data,
+      { excludeId: 'old', now: new Date('2026-07-28T00:00:00.000Z') }
+    );
+    expect(cleaned).toEqual({ type: 'FOOD', description: 'Ancient food', nettoWeightGrams: 25 });
   });
 });
 

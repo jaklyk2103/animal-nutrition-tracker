@@ -99,10 +99,23 @@ describe('api client', () => {
     );
   });
 
-  it('throws when the response is not ok', async () => {
-    mockFetchOnce({ error: 'bad' }, { status: 400 });
+  it('throws with the server error message when the response includes one', async () => {
+    mockFetchOnce({ error: 'no previous gross-weight reading found for this label' }, { status: 400 });
+    await expect(
+      createEntry('consumed', { type: 'FOOD', description: 'x', grossWeightGrams: 1 })
+    ).rejects.toThrow('no previous gross-weight reading found for this label');
+  });
+
+  it('throws a generic message when the response body has no parseable error field', async () => {
+    global.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new Error('not json');
+      },
+    })) as unknown as typeof fetch;
     await expect(
       createEntry('consumed', { type: 'FOOD', description: 'x', nettoWeightGrams: 1 })
-    ).rejects.toThrow();
+    ).rejects.toThrow('Request to /entries/consumed failed with status 500');
   });
 });

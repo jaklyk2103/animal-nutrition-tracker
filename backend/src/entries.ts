@@ -96,7 +96,7 @@ export function validateEntryPayload(
   role: string,
   payload: unknown,
   data: Data,
-  options: { excludeId?: string } = {}
+  options: { excludeId?: string; now?: Date } = {}
 ): EntryPayload {
   if (!isValidRole(role)) {
     throw new ValidationError(`Unknown role: ${role}`);
@@ -128,9 +128,15 @@ export function validateEntryPayload(
   }
 
   if (role === 'consumed') {
-    const labels = recentLabels(data, type, new Date());
-    if (!labels.includes(trimmedDescription)) {
-      throw new ValidationError(`description must match a recently used ${type} label`);
+    const existingEntry = options.excludeId
+      ? data[role].find((e) => e.id === options.excludeId)
+      : undefined;
+    const descriptionUnchanged = existingEntry?.description === trimmedDescription;
+    if (!descriptionUnchanged) {
+      const labels = recentLabels(data, type, options.now ?? new Date());
+      if (!labels.includes(trimmedDescription)) {
+        throw new ValidationError(`description must match a recently used ${type} label`);
+      }
     }
   }
 

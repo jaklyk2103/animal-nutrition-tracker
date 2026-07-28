@@ -64,7 +64,7 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         throw new ValidationError(`Unknown role: ${role}`);
       }
       const data = await store.readData();
-      const cleaned = validateEntryPayload(role, req.body, data);
+      const cleaned = validateEntryPayload(role, req.body, data, { now: now() });
       const { data: nextData, entry } = addEntry(data, role, cleaned, {
         id: idGenerator(),
         timestamp: now().toISOString(),
@@ -86,7 +86,7 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
       if (!data[role].some((e) => e.id === id)) {
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
-      const cleaned = validateEntryPayload(role, req.body, data, { excludeId: id });
+      const cleaned = validateEntryPayload(role, req.body, data, { excludeId: id, now: now() });
       const nextData = updateEntry(data, role, id, cleaned);
       await store.writeData(nextData);
       res.status(200).json(nextData[role].find((e) => e.id === id));

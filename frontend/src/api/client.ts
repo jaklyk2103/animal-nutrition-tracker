@@ -32,7 +32,12 @@ export interface SummaryRow {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, options);
   if (!response.ok) {
-    throw new Error(`Request to ${path} failed with status ${response.status}`);
+    const body = await response.json().catch(() => null);
+    const message =
+      body && typeof body.error === 'string'
+        ? body.error
+        : `Request to ${path} failed with status ${response.status}`;
+    throw new Error(message);
   }
   if (response.status === 204) {
     return undefined as T;
