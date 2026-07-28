@@ -49,10 +49,14 @@ describe('api client', () => {
   });
 
   it('getSummary calls GET /summary', async () => {
-    mockFetchOnce([{ date: '2026-07-27' }]);
+    mockFetchOnce([
+      { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+    ]);
     const result = await getSummary();
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/summary$/), expect.any(Object));
-    expect(result).toEqual([{ date: '2026-07-27' }]);
+    expect(result).toEqual([
+      { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+    ]);
   });
 
   it('getLabels calls GET /labels?type=', async () => {

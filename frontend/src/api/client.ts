@@ -23,10 +23,15 @@ export interface Entry extends EntryPayload {
   role?: Role;
 }
 
+export interface LabelAmount {
+  description: string;
+  grams: number;
+}
+
 export interface SummaryRow {
   date: string;
-  foodConsumedGrams: number;
-  drinkConsumedGrams: number;
+  food: LabelAmount[];
+  drink: LabelAmount[];
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
