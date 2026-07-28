@@ -16,6 +16,24 @@ defineEmits<{
   edit: [entry: ListEntry];
   delete: [payload: { role: string; id: string }];
 }>();
+
+const roleLabels: Record<string, string> = {
+  prepared: strings.roles.prepared,
+  consumed: strings.roles.consumed,
+};
+
+const typeLabels: Record<string, string> = {
+  FOOD: strings.form.typeFood,
+  DRINK: strings.form.typeDrink,
+};
+
+function roleLabel(role: string): string {
+  return roleLabels[role] ?? role;
+}
+
+function typeLabel(type: string): string {
+  return typeLabels[type] ?? type;
+}
 </script>
 
 <template>
@@ -27,12 +45,14 @@ defineEmits<{
       class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
     >
       <div class="flex flex-wrap gap-x-2 text-slate-700">
-        <span class="font-medium">{{ entry.role }}</span>
-        <span>{{ entry.type }}</span>
+        <span class="font-medium">{{ roleLabel(entry.role) }}</span>
+        <span>{{ typeLabel(entry.type) }}</span>
         <span>{{ entry.description }}</span>
-        <span v-if="entry.nettoWeightGrams !== undefined">{{ entry.nettoWeightGrams }}g</span>
+        <span v-if="entry.nettoWeightGrams !== undefined"
+          >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
+        >
         <span v-if="entry.grossWeightGrams !== undefined" class="text-slate-400">
-          (gross {{ entry.grossWeightGrams }}g)
+          ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
         </span>
       </div>
       <div class="flex gap-2">

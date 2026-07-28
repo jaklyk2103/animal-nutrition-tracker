@@ -39,7 +39,9 @@ function describeLatestPrepared(type: EntryType): string {
   if (matches.length === 0) return '';
   const latest = matches[matches.length - 1];
   const weight =
-    latest.nettoWeightGrams !== undefined ? `${latest.nettoWeightGrams}g` : `gross ${latest.grossWeightGrams}g`;
+    latest.nettoWeightGrams !== undefined
+      ? `${latest.nettoWeightGrams}${strings.units.grams}`
+      : `${strings.form.grossPrefix} ${latest.grossWeightGrams}${strings.units.grams}`;
   return `${strings.form.mostRecentPrepared}: ${latest.description} (${weight})`;
 }
 

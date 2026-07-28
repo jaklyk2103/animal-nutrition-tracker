@@ -27,8 +27,8 @@ describe('EntryList', () => {
     const wrapper = mount(EntryList, { props: { entries } });
     const rows = wrapper.findAll('[data-testid="entry-row"]');
     expect(rows).toHaveLength(2);
-    expect(rows[0].text()).toContain('prepared');
-    expect(rows[0].text()).toContain('FOOD');
+    expect(rows[0].text()).toContain('Prepared');
+    expect(rows[0].text()).toContain('Food');
     expect(rows[0].text()).toContain('Dry food');
     expect(rows[0].text()).toContain('50g');
     expect(rows[1].text()).toContain('30g');

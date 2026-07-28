@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { strings } from '../src/strings';
+import { strings, type Strings } from '../src/strings';
 
 describe('strings', () => {
   it('provides the nav labels', () => {
@@ -19,5 +19,14 @@ describe('strings', () => {
     expect(strings.summary.food).toBe('Food');
     expect(strings.summary.drink).toBe('Drink');
     expect(strings.summary.noneLogged).toBe('None logged');
+  });
+
+  it('Strings type allows any string value at each leaf, not just the literal English text', () => {
+    // This assignment only type-checks if Strings correctly widens leaves to `string`.
+    const translated: Strings = {
+      ...strings,
+      nav: { today: 'Dzisiaj', history: 'Historia' },
+    };
+    expect(translated.nav.today).toBe('Dzisiaj');
   });
 });

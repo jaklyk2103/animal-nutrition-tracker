@@ -29,7 +29,7 @@ withDefaults(
         </div>
         <p v-if="food.length === 0" class="text-sm italic text-slate-400">{{ strings.summary.noneLogged }}</p>
         <p v-for="item in food" :key="item.description" class="text-sm text-slate-700">
-          {{ item.description }} — {{ item.grams }}g
+          {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
         </p>
       </div>
       <div data-testid="day-summary-drink">
@@ -38,7 +38,7 @@ withDefaults(
         </div>
         <p v-if="drink.length === 0" class="text-sm italic text-slate-400">{{ strings.summary.noneLogged }}</p>
         <p v-for="item in drink" :key="item.description" class="text-sm text-slate-700">
-          {{ item.description }} — {{ item.grams }}g
+          {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
         </p>
       </div>
     </div>

@@ -13,6 +13,7 @@ export const en = {
     selectLabel: 'Select a label',
     bowlAndContent: 'Bowl + content',
     grossWeight: 'Gross weight (g)',
+    grossPrefix: 'gross',
     amount: 'Amount (g)',
     mostRecentPrepared: 'Most recent',
   },
@@ -29,6 +30,13 @@ export const en = {
     delete: 'Delete',
     editPrompt: 'New amount (g):',
   },
+  roles: {
+    prepared: 'Prepared',
+    consumed: 'Consumed',
+  },
+  units: {
+    grams: 'g',
+  },
   errors: {
     loadData: 'Failed to load data',
     saveEntry: 'Failed to save entry',
@@ -39,4 +47,6 @@ export const en = {
   },
 } as const;
 
-export type Strings = typeof en;
+type DeepStringShape<T> = { [K in keyof T]: T[K] extends string ? string : DeepStringShape<T[K]> };
+
+export type Strings = DeepStringShape<typeof en>;
