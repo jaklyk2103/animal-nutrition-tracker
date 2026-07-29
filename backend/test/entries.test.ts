@@ -4,6 +4,7 @@ import {
   isValidRole,
   isValidType,
   isValidTimestamp,
+  toLocalDateString,
   ValidationError,
   NotFoundError,
   emptyData,
@@ -49,6 +50,22 @@ describe('isValidTimestamp', () => {
     expect(isValidTimestamp(12345)).toBe(false);
     expect(isValidTimestamp(undefined)).toBe(false);
     expect(isValidTimestamp(null)).toBe(false);
+  });
+});
+
+describe('toLocalDateString', () => {
+  it('shifts a near-midnight-UTC timestamp into the next local day for a positive UTC offset', () => {
+    // UTC+2 => Date.prototype.getTimezoneOffset() returns -120
+    expect(toLocalDateString('2026-07-28T22:30:00.000Z', -120)).toBe('2026-07-29');
+  });
+
+  it('shifts a timestamp into the previous local day for a negative UTC offset', () => {
+    // UTC-5 => Date.prototype.getTimezoneOffset() returns 300
+    expect(toLocalDateString('2026-07-29T02:00:00.000Z', 300)).toBe('2026-07-28');
+  });
+
+  it('matches the raw UTC date when offset is 0', () => {
+    expect(toLocalDateString('2026-07-29T10:00:00.000Z', 0)).toBe('2026-07-29');
   });
 });
 
@@ -482,6 +499,23 @@ describe('entriesForDate', () => {
     expect(result[0].role).toBe('prepared');
     expect(result[1].role).toBe('consumed');
   });
+
+  it('buckets entries by local date using tzOffsetMinutes, not the raw UTC date', () => {
+    let data = emptyData();
+    // Logged at 2026-07-29T00:01 local time in UTC+2 → stored as 2026-07-28T22:01:00.000Z
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: '2026-07-28T22:01:00.000Z' }
+    ));
+
+    const utcResult = entriesForDate(data, '2026-07-29');
+    expect(utcResult).toEqual([]);
+
+    const localResult = entriesForDate(data, '2026-07-29', -120);
+    expect(localResult.map((e) => e.id)).toEqual(['a']);
+  });
 });
 
 describe('computeSummary', () => {
@@ -534,6 +568,22 @@ describe('computeSummary', () => {
         drink: [],
       },
     ]);
+  });
+
+  it('groups by local date when tzOffsetMinutes is provided', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 25 },
+      { id: 'a', timestamp: '2026-07-28T22:01:00.000Z' }
+    ));
+
+    const utcSummary = computeSummary(data);
+    expect(utcSummary[0].date).toBe('2026-07-28');
+
+    const localSummary = computeSummary(data, -120);
+    expect(localSummary[0].date).toBe('2026-07-29');
   });
 
   it('omits prepared entries from the summary entirely', () => {

@@ -53,6 +53,12 @@ export function isValidTimestamp(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
 }
 
+export function toLocalDateString(timestamp: string, tzOffsetMinutes: number): string {
+  const utcMs = new Date(timestamp).getTime();
+  const localMs = utcMs - tzOffsetMinutes * 60_000;
+  return new Date(localMs).toISOString().slice(0, 10);
+}
+
 export function emptyData(): Data {
   return { prepared: [], consumed: [] };
 }
@@ -221,17 +227,19 @@ export function deleteEntry(data: Data, role: Role, id: string): Data {
   return { ...data, [role]: nextList };
 }
 
-export function entriesForDate(data: Data, dateStr: string): EntryWithRole[] {
-  const merged = allEntries(data).filter((e) => e.timestamp.startsWith(dateStr));
+export function entriesForDate(data: Data, dateStr: string, tzOffsetMinutes: number = 0): EntryWithRole[] {
+  const merged = allEntries(data).filter(
+    (e) => toLocalDateString(e.timestamp, tzOffsetMinutes) === dateStr
+  );
   merged.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   return merged;
 }
 
-export function computeSummary(data: Data): SummaryRow[] {
+export function computeSummary(data: Data, tzOffsetMinutes: number = 0): SummaryRow[] {
   const byDate = new Map<string, { food: Map<string, number>; drink: Map<string, number> }>();
 
   for (const entry of data.consumed) {
-    const date = entry.timestamp.slice(0, 10);
+    const date = toLocalDateString(entry.timestamp, tzOffsetMinutes);
     const bucket = byDate.get(date) ?? { food: new Map<string, number>(), drink: new Map<string, number>() };
     const labelMap = entry.type === 'FOOD' ? bucket.food : bucket.drink;
     labelMap.set(entry.description, (labelMap.get(entry.description) ?? 0) + (entry.nettoWeightGrams ?? 0));
