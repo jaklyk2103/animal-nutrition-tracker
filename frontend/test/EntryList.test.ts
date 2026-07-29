@@ -82,6 +82,31 @@ describe('EntryList', () => {
     ]);
   });
 
+  it('emits edit with nettoWeightGrams when editing an entry that only has a netto weight', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+
+    expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('50');
+
+    await wrapper.find('[data-testid="edit-amount-input"]').setValue('65');
+    await wrapper.find('[data-testid="edit-time-input"]').setValue('09:30');
+    await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
+
+    const expectedTimestamp = new Date(entries[0].timestamp);
+    expectedTimestamp.setHours(9, 30, 0, 0);
+
+    expect(wrapper.emitted('edit')?.[0]).toEqual([
+      {
+        id: '1',
+        role: 'prepared',
+        type: 'FOOD',
+        description: 'Dry food',
+        timestamp: expectedTimestamp.toISOString(),
+        nettoWeightGrams: 65,
+      },
+    ]);
+  });
+
   it('returns to display mode after Save', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
     await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');

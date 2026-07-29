@@ -110,6 +110,48 @@ describe('POST /entries/:role', () => {
     expect(response.body.timestamp).toBe('2026-07-29T08:15:00.000Z');
   });
 
+  it('chains a backdated brutto consumed entry to the correct earlier predecessor, not a later checkpoint', async () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T08:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 70, grossWeightGrams: 180 },
+      { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 400 },
+      { id: 'c', timestamp: '2026-07-27T12:00:00.000Z' }
+    ));
+    const store = fakeStore(data);
+    const app = createApp({
+      store,
+      now: () => new Date('2026-07-27T13:00:00.000Z'),
+      idGenerator: () => 'd',
+    });
+
+    const response = await request(app)
+      .post('/entries/consumed')
+      .send({
+        type: 'FOOD',
+        description: 'Dry food',
+        grossWeightGrams: 140,
+        timestamp: '2026-07-27T11:00:00.000Z',
+      });
+
+    expect(response.status).toBe(201);
+    // Must chain to the 10:00/180g reading (netto 40), not the 12:00/400g refill that
+    // comes AFTER this backdated 11:00 entry.
+    expect(response.body.nettoWeightGrams).toBe(40);
+  });
+
   it('returns 400 for an invalid timestamp', async () => {
     const store = fakeStore();
     const app = createApp({ store });
@@ -141,6 +183,7 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.nettoWeightGrams).toBe(45);
+    expect(response.body.timestamp).toBe('2026-07-27T10:00:00.000Z');
   });
 
   it('updates the timestamp when a client-supplied timestamp is provided', async () => {

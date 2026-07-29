@@ -284,6 +284,68 @@ describe('validateEntryPayload', () => {
     expect(cleaned.nettoWeightGrams).toBe(60);
   });
 
+  it('does not chain to a future gross checkpoint when validating a backdated brutto consumed entry', () => {
+    let chainData = emptyData();
+    // Prepared checkpoint at 08:00.
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 },
+      { id: 'a', timestamp: '2026-07-27T08:00:00.000Z' }
+    ));
+    // Consumed reading at 10:00, chains to the 08:00 checkpoint (netto 70).
+    ({ data: chainData } = addEntry(
+      chainData,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 70, grossWeightGrams: 180 },
+      { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
+    ));
+    // A refill checkpoint logged at 12:00 — a FUTURE point relative to the 11:00 entry below.
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 400 },
+      { id: 'c', timestamp: '2026-07-27T12:00:00.000Z' }
+    ));
+    // Backdated consumed entry at 11:00 should chain to the 10:00/180g reading, not the 12:00/400g refill.
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 140 },
+      chainData,
+      { entryTimestamp: '2026-07-27T11:00:00.000Z', now: new Date('2026-07-27T11:00:00.000Z') }
+    );
+    expect(cleaned.nettoWeightGrams).toBe(40);
+  });
+
+  it('rejects a backdated brutto consumed entry whose only valid predecessor makes the computation negative, instead of silently chaining to a future checkpoint', () => {
+    let chainData = emptyData();
+    // Consumed reading at 10:00 with gross 180g.
+    ({ data: chainData } = addEntry(
+      chainData,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 70, grossWeightGrams: 180 },
+      { id: 'b', timestamp: '2026-07-27T10:00:00.000Z' }
+    ));
+    // A refill checkpoint at 12:00 — future relative to the backdated 11:00 entry below.
+    ({ data: chainData } = addEntry(
+      chainData,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', grossWeightGrams: 400 },
+      { id: 'c', timestamp: '2026-07-27T12:00:00.000Z' }
+    ));
+    // Backdated entry at 11:00, gross 350g: chaining to the future 400g checkpoint would
+    // wrongly compute 50g; the correct predecessor is the 10:00/180g reading, and 350 > 180
+    // must be rejected as a negative computed consumption.
+    expect(() =>
+      validateEntryPayload(
+        'consumed',
+        { type: 'FOOD', description: 'Dry food', grossWeightGrams: 350 },
+        chainData,
+        { entryTimestamp: '2026-07-27T11:00:00.000Z', now: new Date('2026-07-27T11:00:00.000Z') }
+      )
+    ).toThrow(ValidationError);
+  });
+
   it('allows editing a consumed entry (excludeId, unchanged description) even when its timestamp is far outside the recency window', () => {
     let data = emptyData();
     ({ data } = addEntry(

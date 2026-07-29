@@ -87,6 +87,7 @@ function findChainPredecessor(
   data: Data,
   type: EntryType,
   description: string,
+  beforeTimestamp: string,
   excludeId?: string
 ): Entry | undefined {
   const candidates = allEntries(data)
@@ -95,7 +96,8 @@ function findChainPredecessor(
         e.type === type &&
         e.description === description &&
         e.grossWeightGrams !== undefined &&
-        e.id !== excludeId
+        e.id !== excludeId &&
+        e.timestamp < beforeTimestamp
     )
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   return candidates[0];
@@ -105,7 +107,7 @@ export function validateEntryPayload(
   role: string,
   payload: unknown,
   data: Data,
-  options: { excludeId?: string; now?: Date } = {}
+  options: { excludeId?: string; now?: Date; entryTimestamp?: string } = {}
 ): EntryPayload {
   if (!isValidRole(role)) {
     throw new ValidationError(`Unknown role: ${role}`);
@@ -150,7 +152,13 @@ export function validateEntryPayload(
   }
 
   if (hasGross && role === 'consumed') {
-    const predecessor = findChainPredecessor(data, type, trimmedDescription, options.excludeId);
+    const predecessor = findChainPredecessor(
+      data,
+      type,
+      trimmedDescription,
+      options.entryTimestamp ?? options.now?.toISOString() ?? new Date().toISOString(),
+      options.excludeId
+    );
     if (!predecessor) {
       throw new ValidationError(
         'no previous gross-weight reading found for this label — log a prepared entry with gross weight first, or use netto'

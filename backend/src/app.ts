@@ -65,7 +65,6 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         throw new ValidationError(`Unknown role: ${role}`);
       }
       const data = await store.readData();
-      const cleaned = validateEntryPayload(role, req.body, data, { now: now() });
       let timestamp = now().toISOString();
       if (req.body?.timestamp !== undefined) {
         if (!isValidTimestamp(req.body.timestamp)) {
@@ -73,6 +72,7 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         }
         timestamp = req.body.timestamp;
       }
+      const cleaned = validateEntryPayload(role, req.body, data, { now: now(), entryTimestamp: timestamp });
       const { data: nextData, entry } = addEntry(data, role, cleaned, {
         id: idGenerator(),
         timestamp,
@@ -91,10 +91,10 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         throw new ValidationError(`Unknown role: ${role}`);
       }
       const data = await store.readData();
-      if (!data[role].some((e) => e.id === id)) {
+      const existingEntry = data[role].find((e) => e.id === id);
+      if (!existingEntry) {
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
-      const cleaned = validateEntryPayload(role, req.body, data, { excludeId: id, now: now() });
       let timestampOverride: string | undefined;
       if (req.body?.timestamp !== undefined) {
         if (!isValidTimestamp(req.body.timestamp)) {
@@ -102,6 +102,11 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         }
         timestampOverride = req.body.timestamp;
       }
+      const cleaned = validateEntryPayload(role, req.body, data, {
+        excludeId: id,
+        now: now(),
+        entryTimestamp: timestampOverride ?? existingEntry.timestamp,
+      });
       const nextData = updateEntry(data, role, id, cleaned, { timestamp: timestampOverride });
       await store.writeData(nextData);
       res.status(200).json(nextData[role].find((e) => e.id === id));

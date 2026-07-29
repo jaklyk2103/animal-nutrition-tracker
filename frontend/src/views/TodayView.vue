@@ -73,7 +73,13 @@ async function refresh() {
 
 async function submit(
   role: Role,
-  payload: { type: EntryType; description: string; nettoWeightGrams?: number; grossWeightGrams?: number }
+  payload: {
+    type: EntryType;
+    description: string;
+    timestamp: string;
+    nettoWeightGrams?: number;
+    grossWeightGrams?: number;
+  }
 ) {
   try {
     error.value = '';
