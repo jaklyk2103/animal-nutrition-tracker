@@ -42,4 +42,13 @@ describe('AppShell', () => {
     });
     expect(wrapper.find('[data-testid="page-content"]').exists()).toBe(true);
   });
+
+  it('renders the app header above the existing layout', () => {
+    const wrapper = mount(AppShell, {
+      props: { activeRouteName: 'today' },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    expect(wrapper.find('[data-testid="app-header-name"]').text()).toBe('Animal NutriTracker');
+    expect(wrapper.findAll('[data-testid="nav-item"]')).toHaveLength(4);
+  });
 });
