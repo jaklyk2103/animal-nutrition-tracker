@@ -1,6 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import EntryForm from '../src/components/EntryForm.vue';
+
+const FAKE_NOW = new Date(2026, 6, 29, 14, 32);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(FAKE_NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('EntryForm', () => {
   it('renders a free-text description input for role=prepared', () => {
@@ -50,7 +61,12 @@ describe('EntryForm', () => {
     expect(wrapper.text()).toContain('Most recent: Water (100g)');
   });
 
-  it('defaults to gross-weight mode (checkbox checked) and emits grossWeightGrams', async () => {
+  it('defaults the time input to the current local time', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
+    expect((wrapper.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('14:32');
+  });
+
+  it('defaults to gross-weight mode (checkbox checked) and emits grossWeightGrams with a timestamp', async () => {
     const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
     expect((wrapper.find('[data-testid="gross-checkbox"]').element as HTMLInputElement).checked).toBe(true);
 
@@ -59,7 +75,7 @@ describe('EntryForm', () => {
     await wrapper.find('form').trigger('submit');
 
     expect(wrapper.emitted('submit')).toEqual([
-      [{ type: 'FOOD', description: 'Dry food', grossWeightGrams: 250 }],
+      [{ type: 'FOOD', description: 'Dry food', timestamp: FAKE_NOW.toISOString(), grossWeightGrams: 250 }],
     ]);
   });
 
@@ -71,19 +87,21 @@ describe('EntryForm', () => {
     await wrapper.find('form').trigger('submit');
 
     expect(wrapper.emitted('submit')).toEqual([
-      [{ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 }],
+      [{ type: 'FOOD', description: 'Dry food', timestamp: FAKE_NOW.toISOString(), nettoWeightGrams: 30 }],
     ]);
   });
 
-  it('includes the selected type in the emitted payload', async () => {
+  it('includes the selected type and an overridden time in the emitted payload', async () => {
     const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
     await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
     await wrapper.find('[data-testid="description-input"]').setValue('Water');
     await wrapper.find('[data-testid="amount-input"]').setValue('100');
+    await wrapper.find('[data-testid="time-input"]').setValue('08:00');
     await wrapper.find('form').trigger('submit');
 
+    const expectedTimestamp = new Date(2026, 6, 29, 8, 0).toISOString();
     expect(wrapper.emitted('submit')?.[0]).toEqual([
-      { type: 'DRINK', description: 'Water', grossWeightGrams: 100 },
+      { type: 'DRINK', description: 'Water', timestamp: expectedTimestamp, grossWeightGrams: 100 },
     ]);
   });
 
@@ -98,6 +116,26 @@ describe('EntryForm', () => {
     expect((wrapper.find('[data-testid="amount-input"]').element as HTMLInputElement).value).toBe('');
     expect((wrapper.find('[data-testid="type-select"]').element as HTMLSelectElement).value).toBe('DRINK');
     expect((wrapper.find('[data-testid="gross-checkbox"]').element as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('resets the time input to a fresh current time after submit, discarding a manual override', async () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
+    await wrapper.find('[data-testid="time-input"]').setValue('09:15');
+    await wrapper.find('[data-testid="description-input"]').setValue('Dry food');
+    await wrapper.find('[data-testid="amount-input"]').setValue('50');
+
+    vi.setSystemTime(new Date(2026, 6, 29, 16, 0));
+    await wrapper.find('form').trigger('submit');
+
+    expect(wrapper.emitted('submit')?.[0]).toEqual([
+      {
+        type: 'FOOD',
+        description: 'Dry food',
+        timestamp: new Date(2026, 6, 29, 9, 15).toISOString(),
+        grossWeightGrams: 50,
+      },
+    ]);
+    expect((wrapper.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('16:00');
   });
 
   it('does not emit when description or amount is missing', async () => {

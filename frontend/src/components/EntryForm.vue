@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { strings } from '../strings';
-import type { EntryType } from '../api/client';
+import { localDateString, localTimeString, combineLocalDateAndTime, type EntryType } from '../api/client';
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +17,13 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   submit: [
-    payload: { type: EntryType; description: string; nettoWeightGrams?: number; grossWeightGrams?: number }
+    payload: {
+      type: EntryType;
+      description: string;
+      timestamp: string;
+      nettoWeightGrams?: number;
+      grossWeightGrams?: number;
+    }
   ];
 }>();
 
@@ -25,6 +31,7 @@ const type = ref<EntryType>('FOOD');
 const description = ref('');
 const isGross = ref(true);
 const amount = ref('');
+const time = ref(localTimeString());
 
 const descriptionMode = computed(() => (props.role === 'consumed' ? 'select' : 'free-text'));
 const currentLabelOptions = computed(() => props.labelOptionsByType[type.value]);
@@ -40,15 +47,17 @@ watch(type, () => {
 
 function handleSubmit() {
   const weight = Number(amount.value);
-  if (!description.value || !amount.value || !Number.isFinite(weight) || weight <= 0) {
+  if (!description.value || !amount.value || !Number.isFinite(weight) || weight <= 0 || !time.value) {
     return;
   }
+  const timestamp = combineLocalDateAndTime(localDateString(), time.value);
   const payload = isGross.value
-    ? { type: type.value, description: description.value, grossWeightGrams: weight }
-    : { type: type.value, description: description.value, nettoWeightGrams: weight };
+    ? { type: type.value, description: description.value, timestamp, grossWeightGrams: weight }
+    : { type: type.value, description: description.value, timestamp, nettoWeightGrams: weight };
   emit('submit', payload);
   description.value = '';
   amount.value = '';
+  time.value = localTimeString();
 }
 </script>
 
@@ -98,6 +107,16 @@ function handleSubmit() {
         class="h-4 w-4 rounded border-slate-300"
       />
       {{ strings.form.bowlAndContent }}
+    </label>
+
+    <label class="mb-3 block text-xs text-slate-600">
+      {{ strings.form.time }}
+      <input
+        data-testid="time-input"
+        v-model="time"
+        type="time"
+        class="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
+      />
     </label>
 
     <label class="mb-3 block text-xs text-slate-600">
