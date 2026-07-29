@@ -16,6 +16,11 @@ import {
 } from './entries';
 import type { Store } from './store';
 
+function parseTzOffsetMinutes(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export interface CreateAppOptions {
   store: Store;
   now?: () => Date;
@@ -28,9 +33,10 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
 
   app.get('/entries', async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes);
       const date = (req.query.date as string | undefined) ?? now().toISOString().slice(0, 10);
       const data = await store.readData();
-      res.json(entriesForDate(data, date));
+      res.json(entriesForDate(data, date, tzOffsetMinutes));
     } catch (error) {
       next(error);
     }
@@ -38,8 +44,9 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
 
   app.get('/summary', async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes);
       const data = await store.readData();
-      res.json(computeSummary(data));
+      res.json(computeSummary(data, tzOffsetMinutes));
     } catch (error) {
       next(error);
     }

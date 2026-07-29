@@ -319,6 +319,24 @@ describe('GET /entries', () => {
 
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['b']);
   });
+
+  it('honors tzOffsetMinutes when matching the date param', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-28T22:01:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store });
+
+    const response = await request(app).get('/entries?date=2026-07-29&tzOffsetMinutes=-120');
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
+  });
 });
 
 describe('GET /summary', () => {
@@ -339,6 +357,26 @@ describe('GET /summary', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
       { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+    ]);
+  });
+
+  it('honors tzOffsetMinutes when grouping by date', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-28T22:01:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store });
+
+    const response = await request(app).get('/summary?tzOffsetMinutes=-120');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
     ]);
   });
 });
