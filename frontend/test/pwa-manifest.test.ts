@@ -22,7 +22,7 @@ describe('PWA build output', () => {
 
   it('manifest declares the expected name, display mode, and icons', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-    expect(manifest.name).toBe('Cat Nutrition Tracker');
+    expect(manifest.name).toBe('Animal Nutrition Tracker');
     expect(manifest.display).toBe('standalone');
     const iconSrcs = manifest.icons.map((icon: { src: string }) => icon.src);
     expect(iconSrcs).toEqual(

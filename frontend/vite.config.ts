@@ -10,8 +10,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Cat Nutrition Tracker',
-        short_name: 'Nutrition',
+        name: 'Animal Nutrition Tracker',
+        short_name: 'Animal NutriTracker',
         description: 'Track what your cat eats and drinks',
         display: 'standalone',
         theme_color: '#4f46e5',
