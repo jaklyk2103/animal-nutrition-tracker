@@ -339,16 +339,21 @@ describe('GET /entries', () => {
   });
 
   it('honors tzOffsetMinutes on the no-date fallback, matching entriesForDate bucketing', async () => {
+    // `now` sits near a UTC day boundary so the old UTC-only fallback
+    // ('2026-07-29') and the local-date fallback ('2026-07-30', given
+    // tzOffsetMinutes=-120) genuinely disagree — this discriminates the
+    // fix from the pre-fix behavior instead of coincidentally passing
+    // under both.
     const data = emptyData();
     data.consumed.push({
       id: 'a',
-      timestamp: '2026-07-28T22:30:00.000Z',
+      timestamp: '2026-07-29T23:00:00.000Z',
       type: 'FOOD',
       description: 'Dry food',
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store, now: () => new Date('2026-07-29T00:30:00.000Z') });
+    const app = createApp({ store, now: () => new Date('2026-07-29T23:30:00.000Z') });
 
     const response = await request(app).get('/entries?tzOffsetMinutes=-120');
 
