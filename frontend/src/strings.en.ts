@@ -39,6 +39,9 @@ export const en = {
   units: {
     grams: 'g',
   },
+  a11y: {
+    language: 'Language',
+  },
   errors: {
     loadData: 'Failed to load data',
     saveEntry: 'Failed to save entry',

@@ -41,6 +41,9 @@ export const pl: Strings = {
   units: {
     grams: 'g',
   },
+  a11y: {
+    language: 'Język',
+  },
   errors: {
     loadData: 'Nie udało się wczytać danych',
     saveEntry: 'Nie udało się zapisać wpisu',
