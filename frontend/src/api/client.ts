@@ -64,12 +64,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export function getEntries(date?: string): Promise<Entry[]> {
-  const query = date ? `?date=${date}` : '';
-  return request<Entry[]>(`/entries${query}`);
+  const params = new URLSearchParams();
+  if (date) {
+    params.set('date', date);
+  }
+  params.set('tzOffsetMinutes', String(new Date().getTimezoneOffset()));
+  return request<Entry[]>(`/entries?${params.toString()}`);
 }
 
 export function getSummary(): Promise<SummaryRow[]> {
-  return request<SummaryRow[]>('/summary');
+  const params = new URLSearchParams({ tzOffsetMinutes: String(new Date().getTimezoneOffset()) });
+  return request<SummaryRow[]>(`/summary?${params.toString()}`);
 }
 
 export function getLabels(type: EntryType): Promise<string[]> {

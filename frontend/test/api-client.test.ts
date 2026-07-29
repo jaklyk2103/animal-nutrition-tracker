@@ -56,28 +56,34 @@ describe('api client', () => {
     vi.restoreAllMocks();
   });
 
-  it('getEntries calls GET /entries with no date by default', async () => {
+  it('getEntries calls GET /entries with tzOffsetMinutes and no date by default', async () => {
     mockFetchOnce([{ id: '1' }]);
     const result = await getEntries();
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/entries$/), expect.any(Object));
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/entries\?tzOffsetMinutes=-?\d+$/),
+      expect.any(Object)
+    );
     expect(result).toEqual([{ id: '1' }]);
   });
 
-  it('getEntries includes ?date= when provided', async () => {
+  it('getEntries includes ?date= before tzOffsetMinutes when a date is provided', async () => {
     mockFetchOnce([]);
     await getEntries('2026-07-27');
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/entries\?date=2026-07-27$/),
+      expect.stringMatching(/\/entries\?date=2026-07-27&tzOffsetMinutes=-?\d+$/),
       expect.any(Object)
     );
   });
 
-  it('getSummary calls GET /summary', async () => {
+  it('getSummary calls GET /summary with tzOffsetMinutes', async () => {
     mockFetchOnce([
       { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
     ]);
     const result = await getSummary();
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/summary$/), expect.any(Object));
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/summary\?tzOffsetMinutes=-?\d+$/),
+      expect.any(Object)
+    );
     expect(result).toEqual([
       { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
     ]);
