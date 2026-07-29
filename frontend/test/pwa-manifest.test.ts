@@ -37,4 +37,12 @@ describe('PWA build output', () => {
     expect(swContent).not.toContain('execute-api');
     expect(swContent).not.toContain('amazonaws.com');
   });
+
+  it('service worker registers no runtime caching routes', () => {
+    const swContent = readFileSync(swPath, 'utf-8');
+    for (const strategy of ['NetworkFirst', 'NetworkOnly', 'CacheFirst', 'StaleWhileRevalidate']) {
+      expect(swContent).not.toContain(strategy);
+    }
+    expect(swContent.match(/registerRoute\(/g)).toHaveLength(1); // NavigationRoute only
+  });
 });
