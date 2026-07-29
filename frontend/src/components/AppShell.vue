@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
+import { computed, type Component } from 'vue';
 import { strings } from '../strings';
 import IconToday from './IconToday.vue';
 import IconHistory from './IconHistory.vue';
@@ -14,10 +14,10 @@ interface NavItem {
   icon: Component;
 }
 
-const navItems: NavItem[] = [
+const navItems = computed<NavItem[]>(() => [
   { routeName: 'today', matchNames: ['today'], label: strings.nav.today, icon: IconToday },
   { routeName: 'history', matchNames: ['history', 'day-detail'], label: strings.nav.history, icon: IconHistory },
-];
+]);
 
 function isActive(item: NavItem): boolean {
   return item.matchNames.includes(props.activeRouteName);

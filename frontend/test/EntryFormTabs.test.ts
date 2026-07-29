@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import EntryFormTabs from '../src/components/EntryFormTabs.vue';
+import { setLanguage } from '../src/strings';
 
 describe('EntryFormTabs', () => {
+  afterEach(() => {
+    setLanguage('en');
+  });
+
   it('shows the Prepared form by default, with Consumed hidden', () => {
     const wrapper = mount(EntryFormTabs);
     const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
@@ -72,5 +78,16 @@ describe('EntryFormTabs', () => {
     expect((wrapper.find('[data-testid="prepared-panel"] [data-testid="description-input"]').element as HTMLInputElement).value).toBe(
       'Wet food draft'
     );
+  });
+
+  it('re-renders tab labels in Polish after switching language', async () => {
+    const wrapper = mount(EntryFormTabs);
+
+    setLanguage('pl');
+    await nextTick();
+
+    const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
+    expect(tabs[0].text()).toBe('Przygotowane');
+    expect(tabs[1].text()).toBe('Spożyte');
   });
 });

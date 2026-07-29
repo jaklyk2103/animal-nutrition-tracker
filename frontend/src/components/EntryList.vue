@@ -29,21 +29,19 @@ const emit = defineEmits<{
   delete: [payload: { role: string; id: string }];
 }>();
 
-const roleLabels: Record<string, string> = {
-  prepared: strings.roles.prepared,
-  consumed: strings.roles.consumed,
-};
-
-const typeLabels: Record<string, string> = {
-  FOOD: strings.form.typeFood,
-  DRINK: strings.form.typeDrink,
-};
-
 function roleLabel(role: string): string {
+  const roleLabels: Record<string, string> = {
+    prepared: strings.roles.prepared,
+    consumed: strings.roles.consumed,
+  };
   return roleLabels[role] ?? role;
 }
 
 function typeLabel(type: string): string {
+  const typeLabels: Record<string, string> = {
+    FOOD: strings.form.typeFood,
+    DRINK: strings.form.typeDrink,
+  };
   return typeLabels[type] ?? type;
 }
 

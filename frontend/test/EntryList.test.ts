@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import EntryList from '../src/components/EntryList.vue';
 import { localTimeString } from '../src/api/client';
+import { setLanguage } from '../src/strings';
 
 const entries = [
   {
@@ -24,6 +26,10 @@ const entries = [
 ];
 
 describe('EntryList', () => {
+  afterEach(() => {
+    setLanguage('en');
+  });
+
   it('renders one row per entry with time, role, type, description, and weight(s)', () => {
     const wrapper = mount(EntryList, { props: { entries } });
     const rows = wrapper.findAll('[data-testid="entry-row"]');
@@ -132,5 +138,16 @@ describe('EntryList', () => {
     const wrapper = mount(EntryList, { props: { entries } });
     await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
     expect(wrapper.emitted('delete')?.[0]).toEqual([{ role: 'consumed', id: '2' }]);
+  });
+
+  it('re-renders role and type labels in Polish after switching language', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+
+    setLanguage('pl');
+    await nextTick();
+
+    const rows = wrapper.findAll('[data-testid="entry-row"]');
+    expect(rows[0].text()).toContain('Przygotowane');
+    expect(rows[0].text()).toContain('Jedzenie');
   });
 });

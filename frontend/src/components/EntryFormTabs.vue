@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { strings } from '../strings';
 import EntryForm from './EntryForm.vue';
 import type { EntryType, Role } from '../api/client';
@@ -30,10 +30,10 @@ const emit = defineEmits<{
 
 const activeRole = ref<Role>('prepared');
 
-const tabs: Array<{ role: Role; label: string }> = [
+const tabs = computed<Array<{ role: Role; label: string }>>(() => [
   { role: 'prepared', label: strings.roles.prepared },
   { role: 'consumed', label: strings.roles.consumed },
-];
+]);
 </script>
 
 <template>
