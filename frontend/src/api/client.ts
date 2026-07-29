@@ -7,12 +7,25 @@ export function localDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function localTimeString(date: Date = new Date()): string {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+export function combineLocalDateAndTime(dateStr: string, timeStr: string): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  return new Date(year, month - 1, day, hours, minutes).toISOString();
+}
+
 export type EntryType = 'FOOD' | 'DRINK';
 export type Role = 'prepared' | 'consumed';
 
 export interface EntryPayload {
   type: EntryType;
   description: string;
+  timestamp?: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
 }

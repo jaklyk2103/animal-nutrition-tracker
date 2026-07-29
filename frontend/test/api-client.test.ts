@@ -7,6 +7,8 @@ import {
   updateEntry,
   deleteEntry,
   localDateString,
+  localTimeString,
+  combineLocalDateAndTime,
 } from '../src/api/client';
 
 function mockFetchOnce(body: unknown, { status = 200 }: { status?: number } = {}) {
@@ -24,6 +26,28 @@ describe('localDateString', () => {
 
   it('pads single-digit month and day', () => {
     expect(localDateString(new Date(2026, 8, 9))).toBe('2026-09-09');
+  });
+});
+
+describe('localTimeString', () => {
+  it('formats a time as local HH:MM', () => {
+    expect(localTimeString(new Date(2026, 6, 29, 14, 32))).toBe('14:32');
+  });
+
+  it('pads single-digit hours and minutes', () => {
+    expect(localTimeString(new Date(2026, 6, 29, 9, 5))).toBe('09:05');
+  });
+});
+
+describe('combineLocalDateAndTime', () => {
+  it('combines a local date and time into a full ISO timestamp', () => {
+    const expected = new Date(2026, 6, 29, 14, 32, 0, 0).toISOString();
+    expect(combineLocalDateAndTime('2026-07-29', '14:32')).toBe(expected);
+  });
+
+  it('handles midnight correctly', () => {
+    const expected = new Date(2026, 0, 1, 0, 0, 0, 0).toISOString();
+    expect(combineLocalDateAndTime('2026-01-01', '00:00')).toBe(expected);
   });
 });
 
