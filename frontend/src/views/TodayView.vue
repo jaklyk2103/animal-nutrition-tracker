@@ -11,7 +11,7 @@ import {
   type Role,
   type LabelAmount,
 } from '../api/client';
-import EntryForm from '../components/EntryForm.vue';
+import EntryFormTabs from '../components/EntryFormTabs.vue';
 import DaySummary from '../components/DaySummary.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 import { useEntryEditing } from '../composables/useEntryEditing';
@@ -103,15 +103,11 @@ onMounted(refresh);
 
     <DaySummary :food="todayFood" :drink="todayDrink" />
 
-    <div class="grid gap-4 md:grid-cols-2">
-      <EntryForm role="prepared" @submit="(payload) => submit('prepared', payload)" />
-      <EntryForm
-        role="consumed"
-        :label-options-by-type="labelOptionsByType"
-        :context-hint-by-type="contextHintByType"
-        @submit="(payload) => submit('consumed', payload)"
-      />
-    </div>
+    <EntryFormTabs
+      :label-options-by-type="labelOptionsByType"
+      :context-hint-by-type="contextHintByType"
+      @submit="(role, payload) => submit(role, payload)"
+    />
 
     <EntryList :entries="(entries as ListEntry[])" @edit="handleEdit" @delete="handleDelete" />
   </div>
