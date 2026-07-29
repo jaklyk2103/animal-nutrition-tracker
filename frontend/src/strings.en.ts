@@ -15,6 +15,7 @@ export const en = {
     grossWeight: 'Gross weight (g)',
     grossPrefix: 'gross',
     amount: 'Amount (g)',
+    time: 'Time',
     mostRecentPrepared: 'Most recent',
   },
   summary: {
@@ -28,7 +29,8 @@ export const en = {
   entryList: {
     edit: 'Edit',
     delete: 'Delete',
-    editPrompt: 'New amount (g):',
+    save: 'Save',
+    cancel: 'Cancel',
   },
   roles: {
     prepared: 'Prepared',
