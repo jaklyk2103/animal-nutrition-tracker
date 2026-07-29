@@ -337,6 +337,42 @@ describe('GET /entries', () => {
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
   });
+
+  it('honors tzOffsetMinutes on the no-date fallback, matching entriesForDate bucketing', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-28T22:30:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store, now: () => new Date('2026-07-29T00:30:00.000Z') });
+
+    const response = await request(app).get('/entries?tzOffsetMinutes=-120');
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
+  });
+
+  it('falls back to UTC bucketing when tzOffsetMinutes is out of range', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'a',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
+
+    const response = await request(app).get('/entries?tzOffsetMinutes=99999999');
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
+  });
 });
 
 describe('GET /summary', () => {

@@ -13,12 +13,13 @@ import {
   entriesForDate,
   computeSummary,
   recentLabels,
+  toLocalDateString,
 } from './entries';
 import type { Store } from './store';
 
 function parseTzOffsetMinutes(value: unknown): number {
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+  return Number.isInteger(parsed) && Math.abs(parsed) <= 1440 ? parsed : 0;
 }
 
 export interface CreateAppOptions {
@@ -34,7 +35,7 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
   app.get('/entries', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes);
-      const date = (req.query.date as string | undefined) ?? now().toISOString().slice(0, 10);
+      const date = (req.query.date as string | undefined) ?? toLocalDateString(now().toISOString(), tzOffsetMinutes);
       const data = await store.readData();
       res.json(entriesForDate(data, date, tzOffsetMinutes));
     } catch (error) {
