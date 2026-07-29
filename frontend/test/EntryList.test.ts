@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import EntryList from '../src/components/EntryList.vue';
+import { localTimeString } from '../src/api/client';
 
 const entries = [
   {
@@ -23,22 +24,83 @@ const entries = [
 ];
 
 describe('EntryList', () => {
-  it('renders one row per entry with role, type, description, and weight(s)', () => {
+  it('renders one row per entry with time, role, type, description, and weight(s)', () => {
     const wrapper = mount(EntryList, { props: { entries } });
     const rows = wrapper.findAll('[data-testid="entry-row"]');
     expect(rows).toHaveLength(2);
+    expect(rows[0].text()).toContain(localTimeString(new Date(entries[0].timestamp)));
     expect(rows[0].text()).toContain('Prepared');
     expect(rows[0].text()).toContain('Food');
     expect(rows[0].text()).toContain('Dry food');
     expect(rows[0].text()).toContain('50g');
+    expect(rows[1].text()).toContain(localTimeString(new Date(entries[1].timestamp)));
     expect(rows[1].text()).toContain('30g');
     expect(rows[1].text()).toContain('180g');
   });
 
-  it('emits edit with the entry when its edit button is clicked', async () => {
+  it("switches a row into edit mode when its edit button is clicked, pre-filled with the entry's amount and time", async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="edit-button"]')[1].trigger('click');
+
+    const editRow = wrapper.find('[data-testid="edit-row"]');
+    expect(editRow.exists()).toBe(true);
+    expect((editRow.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('180');
+    expect((editRow.find('[data-testid="edit-time-input"]').element as HTMLInputElement).value).toBe(
+      localTimeString(new Date(entries[1].timestamp))
+    );
+  });
+
+  it('cancels edit mode without emitting anything', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
     await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
-    expect(wrapper.emitted('edit')?.[0]).toEqual([entries[0]]);
+    await wrapper.find('[data-testid="cancel-edit-button"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="edit-row"]').exists()).toBe(false);
+    expect(wrapper.emitted('edit')).toBeUndefined();
+  });
+
+  it('emits edit with the new amount and time when Save is clicked, keeping the original date', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="edit-button"]')[1].trigger('click');
+
+    await wrapper.find('[data-testid="edit-amount-input"]').setValue('200');
+    await wrapper.find('[data-testid="edit-time-input"]').setValue('11:15');
+    await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
+
+    const expectedTimestamp = new Date(entries[1].timestamp);
+    expectedTimestamp.setHours(11, 15, 0, 0);
+
+    expect(wrapper.emitted('edit')?.[0]).toEqual([
+      {
+        id: '2',
+        role: 'consumed',
+        type: 'FOOD',
+        description: 'Dry food',
+        timestamp: expectedTimestamp.toISOString(),
+        grossWeightGrams: 200,
+      },
+    ]);
+  });
+
+  it('returns to display mode after Save', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await wrapper.find('[data-testid="edit-amount-input"]').setValue('60');
+    await wrapper.find('[data-testid="edit-time-input"]').setValue('09:00');
+    await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="edit-row"]').exists()).toBe(false);
+  });
+
+  it('only allows one row to be in edit mode at a time', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    // Entry 1's edit-button is now gone (its row shows the edit form instead),
+    // so entry 2's edit-button has shifted down to index 0.
+    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+
+    expect(wrapper.findAll('[data-testid="edit-row"]')).toHaveLength(1);
+    expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('180');
   });
 
   it('emits delete with role and id when its delete button is clicked', async () => {

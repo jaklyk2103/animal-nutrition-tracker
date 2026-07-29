@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { strings } from '../strings';
+import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
 
 export interface ListEntry {
   id: string;
@@ -11,9 +13,19 @@ export interface ListEntry {
   grossWeightGrams?: number;
 }
 
+export interface EditSubmission {
+  id: string;
+  role: string;
+  type: string;
+  description: string;
+  timestamp: string;
+  nettoWeightGrams?: number;
+  grossWeightGrams?: number;
+}
+
 defineProps<{ entries: ListEntry[] }>();
-defineEmits<{
-  edit: [entry: ListEntry];
+const emit = defineEmits<{
+  edit: [submission: EditSubmission];
   delete: [payload: { role: string; id: string }];
 }>();
 
@@ -34,6 +46,49 @@ function roleLabel(role: string): string {
 function typeLabel(type: string): string {
   return typeLabels[type] ?? type;
 }
+
+const editingId = ref<string | null>(null);
+const editAmount = ref('');
+const editTime = ref('');
+
+function startEdit(entry: ListEntry) {
+  editingId.value = entry.id;
+  editAmount.value = String(entry.grossWeightGrams ?? entry.nettoWeightGrams ?? '');
+  editTime.value = localTimeString(new Date(entry.timestamp));
+}
+
+function cancelEdit() {
+  editingId.value = null;
+}
+
+function saveEdit(entry: ListEntry) {
+  const weight = Number(editAmount.value);
+  if (!editAmount.value || !Number.isFinite(weight) || weight <= 0 || !editTime.value) {
+    return;
+  }
+  const entryDate = localDateString(new Date(entry.timestamp));
+  const timestamp = combineLocalDateAndTime(entryDate, editTime.value);
+  const submission: EditSubmission =
+    entry.grossWeightGrams !== undefined
+      ? {
+          id: entry.id,
+          role: entry.role,
+          type: entry.type,
+          description: entry.description,
+          timestamp,
+          grossWeightGrams: weight,
+        }
+      : {
+          id: entry.id,
+          role: entry.role,
+          type: entry.type,
+          description: entry.description,
+          timestamp,
+          nettoWeightGrams: weight,
+        };
+  emit('edit', submission);
+  editingId.value = null;
+}
 </script>
 
 <template>
@@ -42,34 +97,73 @@ function typeLabel(type: string): string {
       v-for="entry in entries"
       :key="entry.id"
       data-testid="entry-row"
-      class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
     >
-      <div class="flex flex-wrap gap-x-2 text-slate-700">
-        <span class="font-medium">{{ roleLabel(entry.role) }}</span>
-        <span>{{ typeLabel(entry.type) }}</span>
-        <span>{{ entry.description }}</span>
-        <span v-if="entry.nettoWeightGrams !== undefined"
-          >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
-        >
-        <span v-if="entry.grossWeightGrams !== undefined" class="text-slate-400">
-          ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
-        </span>
-      </div>
-      <div class="flex gap-2">
+      <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
+        <label class="text-xs text-slate-600">
+          {{ entry.grossWeightGrams !== undefined ? strings.form.grossWeight : strings.form.amount }}
+          <input
+            data-testid="edit-amount-input"
+            v-model="editAmount"
+            type="number"
+            min="0"
+            step="any"
+            class="mt-1 block w-24 rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900"
+          />
+        </label>
+        <label class="text-xs text-slate-600">
+          {{ strings.form.time }}
+          <input
+            data-testid="edit-time-input"
+            v-model="editTime"
+            type="time"
+            class="mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900"
+          />
+        </label>
         <button
-          data-testid="edit-button"
+          data-testid="save-edit-button"
           class="text-xs font-medium text-indigo-600"
-          @click="$emit('edit', entry)"
+          @click="saveEdit(entry)"
         >
-          {{ strings.entryList.edit }}
+          {{ strings.entryList.save }}
         </button>
         <button
-          data-testid="delete-button"
-          class="text-xs font-medium text-red-600"
-          @click="$emit('delete', { role: entry.role, id: entry.id })"
+          data-testid="cancel-edit-button"
+          class="text-xs font-medium text-slate-500"
+          @click="cancelEdit"
         >
-          {{ strings.entryList.delete }}
+          {{ strings.entryList.cancel }}
         </button>
+      </div>
+      <div v-else class="flex items-center justify-between">
+        <div class="flex flex-wrap gap-x-2 text-slate-700">
+          <span class="text-slate-400">{{ localTimeString(new Date(entry.timestamp)) }}</span>
+          <span class="font-medium">{{ roleLabel(entry.role) }}</span>
+          <span>{{ typeLabel(entry.type) }}</span>
+          <span>{{ entry.description }}</span>
+          <span v-if="entry.nettoWeightGrams !== undefined"
+            >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
+          >
+          <span v-if="entry.grossWeightGrams !== undefined" class="text-slate-400">
+            ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <button
+            data-testid="edit-button"
+            class="text-xs font-medium text-indigo-600"
+            @click="startEdit(entry)"
+          >
+            {{ strings.entryList.edit }}
+          </button>
+          <button
+            data-testid="delete-button"
+            class="text-xs font-medium text-red-600"
+            @click="$emit('delete', { role: entry.role, id: entry.id })"
+          >
+            {{ strings.entryList.delete }}
+          </button>
+        </div>
       </div>
     </li>
   </ul>
