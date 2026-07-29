@@ -1,0 +1,52 @@
+import type { Strings } from './strings.en';
+
+export const pl: Strings = {
+  nav: {
+    today: 'Dzisiaj',
+    history: 'Historia',
+  },
+  form: {
+    logPrepared: 'Dodaj przygotowanie',
+    logConsumed: 'Dodaj spożycie',
+    type: 'Typ',
+    typeFood: 'Jedzenie',
+    typeDrink: 'Napój',
+    description: 'Opis',
+    selectLabel: 'Wybierz etykietę',
+    bowlAndContent: 'Miska + zawartość',
+    grossWeight: 'Waga brutto (g)',
+    grossPrefix: 'brutto',
+    amount: 'Ilość (g)',
+    time: 'Godzina',
+    mostRecentPrepared: 'Ostatnio',
+  },
+  summary: {
+    food: 'Jedzenie',
+    drink: 'Napój',
+    noneLogged: 'Brak wpisów',
+  },
+  history: {
+    heading: 'Historia',
+  },
+  entryList: {
+    edit: 'Edytuj',
+    delete: 'Usuń',
+    save: 'Zapisz',
+    cancel: 'Anuluj',
+  },
+  roles: {
+    prepared: 'Przygotowane',
+    consumed: 'Spożyte',
+  },
+  units: {
+    grams: 'g',
+  },
+  errors: {
+    loadData: 'Nie udało się wczytać danych',
+    saveEntry: 'Nie udało się zapisać wpisu',
+    updateEntry: 'Nie udało się zaktualizować wpisu',
+    deleteEntry: 'Nie udało się usunąć wpisu',
+    loadHistory: 'Nie udało się wczytać historii',
+    loadEntries: 'Nie udało się wczytać wpisów',
+  },
+};
