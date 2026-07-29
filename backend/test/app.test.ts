@@ -92,6 +92,34 @@ describe('POST /entries/:role', () => {
     expect(response.status).toBe(201);
     expect(response.body.nettoWeightGrams).toBe(70);
   });
+
+  it('uses a client-supplied timestamp when provided', async () => {
+    const store = fakeStore();
+    const app = createApp({ store, idGenerator: () => 'fixed-id' });
+
+    const response = await request(app)
+      .post('/entries/prepared')
+      .send({
+        type: 'FOOD',
+        description: 'Dry food',
+        nettoWeightGrams: 50,
+        timestamp: '2026-07-29T08:15:00.000Z',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.timestamp).toBe('2026-07-29T08:15:00.000Z');
+  });
+
+  it('returns 400 for an invalid timestamp', async () => {
+    const store = fakeStore();
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .post('/entries/prepared')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, timestamp: 'not-a-date' });
+
+    expect(response.status).toBe(400);
+  });
 });
 
 describe('PATCH and DELETE /entries/:role/:id', () => {
@@ -113,6 +141,50 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.nettoWeightGrams).toBe(45);
+  });
+
+  it('updates the timestamp when a client-supplied timestamp is provided', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'e1',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .patch('/entries/consumed/e1')
+      .send({
+        type: 'FOOD',
+        description: 'Dry food',
+        nettoWeightGrams: 30,
+        timestamp: '2026-07-27T08:00:00.000Z',
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.timestamp).toBe('2026-07-27T08:00:00.000Z');
+  });
+
+  it('returns 400 for an invalid timestamp on PATCH', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'e1',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .patch('/entries/consumed/e1')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30, timestamp: 'not-a-date' });
+
+    expect(response.status).toBe(400);
   });
 
   it('returns 404 updating a missing entry', async () => {

@@ -49,6 +49,10 @@ export function isValidType(type: unknown): type is EntryType {
   return type === 'FOOD' || type === 'DRINK';
 }
 
+export function isValidTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+}
+
 export function emptyData(): Data {
   return { prepared: [], consumed: [] };
 }
@@ -182,12 +186,19 @@ export function addEntry(
   return { data: next, entry };
 }
 
-export function updateEntry(data: Data, role: Role, id: string, cleanedPayload: EntryPayload): Data {
+export function updateEntry(
+  data: Data,
+  role: Role,
+  id: string,
+  cleanedPayload: EntryPayload,
+  options: { timestamp?: string } = {}
+): Data {
   const index = data[role].findIndex((e) => e.id === id);
   if (index === -1) {
     throw new NotFoundError(`No ${role} entry with id ${id}`);
   }
-  const updatedEntry: Entry = { id, timestamp: data[role][index].timestamp, ...cleanedPayload };
+  const timestamp = options.timestamp ?? data[role][index].timestamp;
+  const updatedEntry: Entry = { id, timestamp, ...cleanedPayload };
   const nextList = [...data[role]];
   nextList[index] = updatedEntry;
   return { ...data, [role]: nextList };

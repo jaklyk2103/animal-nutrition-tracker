@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   isValidRole,
   isValidType,
+  isValidTimestamp,
   ValidationError,
   NotFoundError,
   validateEntryPayload,
@@ -65,9 +66,16 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
       }
       const data = await store.readData();
       const cleaned = validateEntryPayload(role, req.body, data, { now: now() });
+      let timestamp = now().toISOString();
+      if (req.body?.timestamp !== undefined) {
+        if (!isValidTimestamp(req.body.timestamp)) {
+          throw new ValidationError('timestamp must be a valid ISO date string');
+        }
+        timestamp = req.body.timestamp;
+      }
       const { data: nextData, entry } = addEntry(data, role, cleaned, {
         id: idGenerator(),
-        timestamp: now().toISOString(),
+        timestamp,
       });
       await store.writeData(nextData);
       res.status(201).json(entry);
@@ -87,7 +95,14 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
       const cleaned = validateEntryPayload(role, req.body, data, { excludeId: id, now: now() });
-      const nextData = updateEntry(data, role, id, cleaned);
+      let timestampOverride: string | undefined;
+      if (req.body?.timestamp !== undefined) {
+        if (!isValidTimestamp(req.body.timestamp)) {
+          throw new ValidationError('timestamp must be a valid ISO date string');
+        }
+        timestampOverride = req.body.timestamp;
+      }
+      const nextData = updateEntry(data, role, id, cleaned, { timestamp: timestampOverride });
       await store.writeData(nextData);
       res.status(200).json(nextData[role].find((e) => e.id === id));
     } catch (error) {

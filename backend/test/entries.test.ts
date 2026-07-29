@@ -3,6 +3,7 @@ import {
   ROLES,
   isValidRole,
   isValidType,
+  isValidTimestamp,
   ValidationError,
   NotFoundError,
   emptyData,
@@ -32,6 +33,22 @@ describe('isValidRole / isValidType', () => {
     expect(isValidType('DRINK')).toBe(true);
     expect(isValidType('food')).toBe(false);
     expect(isValidType(undefined)).toBe(false);
+  });
+});
+
+describe('isValidTimestamp', () => {
+  it('accepts a valid ISO date string', () => {
+    expect(isValidTimestamp('2026-07-29T14:32:00.000Z')).toBe(true);
+  });
+
+  it('rejects an unparseable string', () => {
+    expect(isValidTimestamp('not-a-date')).toBe(false);
+  });
+
+  it('rejects non-string values', () => {
+    expect(isValidTimestamp(12345)).toBe(false);
+    expect(isValidTimestamp(undefined)).toBe(false);
+    expect(isValidTimestamp(null)).toBe(false);
   });
 });
 
@@ -324,6 +341,30 @@ describe('addEntry / updateEntry / deleteEntry', () => {
       type: 'FOOD',
       description: 'Dry food',
       grossWeightGrams: 180,
+    });
+  });
+
+  it('overrides the timestamp when options.timestamp is provided', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30 },
+      { id: 'id-2', timestamp: '2026-07-27T11:00:00.000Z' }
+    ));
+    const updated = updateEntry(
+      data,
+      'consumed',
+      'id-2',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 45 },
+      { timestamp: '2026-07-27T09:30:00.000Z' }
+    );
+    expect(updated.consumed[0]).toEqual({
+      id: 'id-2',
+      timestamp: '2026-07-27T09:30:00.000Z',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 45,
     });
   });
 
