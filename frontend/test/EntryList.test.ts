@@ -150,4 +150,16 @@ describe('EntryList', () => {
     expect(rows[0].text()).toContain('Przygotowane');
     expect(rows[0].text()).toContain('Jedzenie');
   });
+
+  it('renders 3 skeleton rows and no real rows when loading is true', () => {
+    const wrapper = mount(EntryList, { props: { entries, loading: true } });
+    expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(3);
+    expect(wrapper.findAll('[data-testid="entry-row"]')).toHaveLength(0);
+  });
+
+  it('renders real rows, not skeletons, when loading is false (default)', () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(0);
+    expect(wrapper.findAll('[data-testid="entry-row"]')).toHaveLength(2);
+  });
 });

@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
+import SkeletonBlock from './SkeletonBlock.vue';
 
 export interface ListEntry {
   id: string;
@@ -23,7 +24,7 @@ export interface EditSubmission {
   grossWeightGrams?: number;
 }
 
-defineProps<{ entries: ListEntry[] }>();
+withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean }>(), { loading: false });
 const emit = defineEmits<{
   edit: [submission: EditSubmission];
   delete: [payload: { role: string; id: string }];
@@ -91,7 +92,21 @@ function saveEdit(entry: ListEntry) {
 
 <template>
   <ul class="space-y-2" data-testid="entry-list">
+    <template v-if="loading">
+      <li
+        v-for="n in 3"
+        :key="n"
+        data-testid="entry-row-skeleton"
+        class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+      >
+        <div class="flex items-center justify-between">
+          <SkeletonBlock width="55%" height="0.875rem" />
+          <SkeletonBlock width="2.5rem" height="0.75rem" />
+        </div>
+      </li>
+    </template>
     <li
+      v-else
       v-for="entry in entries"
       :key="entry.id"
       data-testid="entry-row"
