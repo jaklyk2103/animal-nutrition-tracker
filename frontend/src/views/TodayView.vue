@@ -23,6 +23,8 @@ const todayDrink = ref<LabelAmount[]>([]);
 const foodLabels = ref<string[]>([]);
 const drinkLabels = ref<string[]>([]);
 const error = ref('');
+const entriesLoading = ref(true);
+const summaryLoading = ref(true);
 
 const labelOptionsByType = computed<Record<EntryType, string[]>>(() => ({
   FOOD: foodLabels.value,
@@ -46,15 +48,23 @@ function describeLatestPrepared(type: EntryType): string {
 }
 
 async function loadEntries() {
-  entries.value = await getEntries(localDateString());
+  try {
+    entries.value = await getEntries(localDateString());
+  } finally {
+    entriesLoading.value = false;
+  }
 }
 
 async function loadTodaySummary() {
-  const todayLocal = localDateString();
-  const summary = await getSummary();
-  const today = summary.find((row) => row.date === todayLocal);
-  todayFood.value = today?.food ?? [];
-  todayDrink.value = today?.drink ?? [];
+  try {
+    const todayLocal = localDateString();
+    const summary = await getSummary();
+    const today = summary.find((row) => row.date === todayLocal);
+    todayFood.value = today?.food ?? [];
+    todayDrink.value = today?.drink ?? [];
+  } finally {
+    summaryLoading.value = false;
+  }
 }
 
 async function loadLabels() {
@@ -101,7 +111,7 @@ onMounted(refresh);
   <div class="space-y-4">
     <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
-    <DaySummary :food="todayFood" :drink="todayDrink" />
+    <DaySummary :food="todayFood" :drink="todayDrink" :loading="summaryLoading" />
 
     <EntryFormTabs
       :label-options-by-type="labelOptionsByType"
@@ -109,6 +119,6 @@ onMounted(refresh);
       @submit="(role, payload) => submit(role, payload)"
     />
 
-    <EntryList :entries="(entries as ListEntry[])" @edit="handleEdit" @delete="handleDelete" />
+    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" @edit="handleEdit" @delete="handleDelete" />
   </div>
 </template>
