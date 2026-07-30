@@ -24,13 +24,6 @@ withDefaults(
     >
       {{ date }}
     </router-link>
-    <SkeletonBlock
-      v-else-if="loading"
-      width="30%"
-      height="0.875rem"
-      class="mb-2"
-      data-testid="day-summary-date-skeleton"
-    />
 
     <div class="grid grid-cols-2 gap-4">
       <div data-testid="day-summary-food">
