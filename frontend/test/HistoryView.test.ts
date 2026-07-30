@@ -1,0 +1,36 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { mount, RouterLinkStub, flushPromises } from '@vue/test-utils';
+import { createDeferred } from './helpers/deferred';
+
+vi.mock('../src/api/client', async () => {
+  const actual = await vi.importActual<typeof import('../src/api/client')>('../src/api/client');
+  return { ...actual, getSummary: vi.fn() };
+});
+
+import HistoryView from '../src/views/HistoryView.vue';
+import { getSummary, type SummaryRow } from '../src/api/client';
+
+describe('HistoryView', () => {
+  afterEach(() => {
+    vi.mocked(getSummary).mockReset();
+  });
+
+  it('shows 3 skeleton DaySummary cards before the summary resolves, then the real rows', async () => {
+    const summaryDeferred = createDeferred<SummaryRow[]>();
+    vi.mocked(getSummary).mockReturnValue(summaryDeferred.promise);
+
+    const wrapper = mount(HistoryView, { global: { stubs: { RouterLink: RouterLinkStub } } });
+
+    expect(wrapper.findAll('[data-testid="day-summary"]')).toHaveLength(3);
+    expect(wrapper.findAll('[data-testid="day-summary-food-skeleton"]').length).toBeGreaterThan(0);
+
+    summaryDeferred.resolve([
+      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 35 }], drink: [] },
+      { date: '2026-07-28', food: [], drink: [] },
+    ]);
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="day-summary"]')).toHaveLength(2);
+    expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(false);
+  });
+});
