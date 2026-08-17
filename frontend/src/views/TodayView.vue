@@ -23,6 +23,8 @@ import {
   undoFinishDay,
   nextLocalDateString,
 } from '../dayFinish';
+import CheckIcon from '../components/icons/CheckIcon.vue';
+import XMarkIcon from '../components/icons/XMarkIcon.vue';
 
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
@@ -166,18 +168,22 @@ onMounted(refresh);
       <button
         type="button"
         data-testid="confirm-finish-day-button"
-        class="rounded-md border border-amber-300 bg-white px-2 py-1 font-medium shadow-sm"
+        :aria-label="strings.dayFinish.confirm"
+        :title="strings.dayFinish.confirm"
+        class="flex h-9 w-9 items-center justify-center rounded-md text-amber-700 hover:bg-amber-100"
         @click="handleConfirmFinishDay"
       >
-        {{ strings.dayFinish.confirm }}
+        <CheckIcon />
       </button>
       <button
         type="button"
         data-testid="cancel-finish-day-button"
-        class="rounded-md px-2 py-1 font-medium underline"
+        :aria-label="strings.dayFinish.cancel"
+        :title="strings.dayFinish.cancel"
+        class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
         @click="confirmingFinishDay = false"
       >
-        {{ strings.dayFinish.cancel }}
+        <XMarkIcon />
       </button>
     </div>
     <button

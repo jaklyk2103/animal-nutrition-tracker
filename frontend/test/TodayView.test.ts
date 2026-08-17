@@ -155,6 +155,20 @@ describe('TodayView', () => {
     expect(getEntries).not.toHaveBeenCalledWith(tomorrow);
   });
 
+  it('renders icon-only confirm and cancel buttons with accessible labels in the finish-day confirmation', async () => {
+    const wrapper = await mountLoadedTodayView();
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+
+    const confirmButton = wrapper.find('[data-testid="confirm-finish-day-button"]');
+    const cancelButton = wrapper.find('[data-testid="cancel-finish-day-button"]');
+    expect(confirmButton.find('svg').exists()).toBe(true);
+    expect(confirmButton.attributes('aria-label')).toBe('Confirm');
+    expect(confirmButton.text()).toBe('');
+    expect(cancelButton.find('svg').exists()).toBe(true);
+    expect(cancelButton.attributes('aria-label')).toBe('Cancel');
+    expect(cancelButton.text()).toBe('');
+  });
+
   it('cancelling the confirmation restores the Finish day button without activating', async () => {
     const wrapper = await mountLoadedTodayView();
 
