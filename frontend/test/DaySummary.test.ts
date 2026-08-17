@@ -27,21 +27,27 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('None logged');
   });
 
-  it('renders a date link when date is provided', () => {
+  it('renders the whole card as a link to the day detail page when date is provided', () => {
     const wrapper = mount(DaySummary, {
-      props: { food: [], drink: [], date: '2026-07-28' },
+      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [], date: '2026-07-28' },
       global: { stubs: { RouterLink: RouterLinkStub } },
     });
-    expect(wrapper.find('[data-testid="day-summary-date-link"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="day-summary-date-link"]').text()).toBe('2026-07-28');
+    const card = wrapper.find('[data-testid="day-summary"]');
+    const link = wrapper.findComponent(RouterLinkStub);
+    expect(link.exists()).toBe(true);
+    expect(link.attributes('data-testid')).toBe('day-summary');
+    expect(link.props('to')).toEqual({ name: 'day-detail', params: { date: '2026-07-28' } });
+    expect(card.text()).toContain('2026-07-28');
+    expect(card.text()).toContain('Dry food');
   });
 
-  it('does not render a date link when date is omitted', () => {
+  it('renders the card as a plain element without a link when date is omitted', () => {
     const wrapper = mount(DaySummary, {
       props: { food: [], drink: [] },
       global: { stubs: { RouterLink: RouterLinkStub } },
     });
-    expect(wrapper.find('[data-testid="day-summary-date-link"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="day-summary"]').exists()).toBe(true);
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
   });
 
   it('defaults food and drink to empty arrays when omitted', () => {

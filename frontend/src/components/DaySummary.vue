@@ -15,15 +15,16 @@ withDefaults(
 </script>
 
 <template>
-  <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="day-summary">
-    <router-link
-      v-if="date"
-      :to="{ name: 'day-detail', params: { date } }"
-      class="mb-2 block text-sm font-semibold text-indigo-600 hover:underline"
-      data-testid="day-summary-date-link"
-    >
+  <component
+    :is="date ? 'router-link' : 'div'"
+    :to="date ? { name: 'day-detail', params: { date } } : undefined"
+    class="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+    :class="date ? 'transition hover:border-indigo-300 hover:shadow-md' : ''"
+    data-testid="day-summary"
+  >
+    <div v-if="date" class="mb-2 text-sm font-semibold text-indigo-600">
       {{ date }}
-    </router-link>
+    </div>
 
     <div class="grid grid-cols-2 gap-4">
       <div data-testid="day-summary-food">
@@ -57,5 +58,5 @@ withDefaults(
         </template>
       </div>
     </div>
-  </div>
+  </component>
 </template>
