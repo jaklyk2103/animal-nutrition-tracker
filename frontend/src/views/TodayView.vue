@@ -16,7 +16,13 @@ import DaySummary from '../components/DaySummary.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 import { useEntryEditing } from '../composables/useEntryEditing';
 import { strings } from '../strings';
-import { isDayFinished, effectiveDate, finishDay, undoFinishDay } from '../dayFinish';
+import {
+  isDayFinished,
+  effectiveDate,
+  finishDay,
+  undoFinishDay,
+  nextLocalDateString,
+} from '../dayFinish';
 
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
@@ -100,7 +106,10 @@ async function submit(
   }
 }
 
-async function handleFinishDay() {
+const confirmingFinishDay = ref(false);
+
+async function handleConfirmFinishDay() {
+  confirmingFinishDay.value = false;
   finishDay();
   await refresh();
 }
@@ -145,12 +154,38 @@ onMounted(refresh);
         {{ strings.dayFinish.viewFinishedDay }}
       </router-link>
     </div>
+    <div
+      v-else-if="confirmingFinishDay"
+      data-testid="finish-day-confirmation"
+      class="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800"
+    >
+      <p>
+        {{ strings.dayFinish.confirmQuestion }}
+        <span class="font-medium">{{ nextLocalDateString(localDateString()) }}</span>
+      </p>
+      <button
+        type="button"
+        data-testid="confirm-finish-day-button"
+        class="rounded-md border border-amber-300 bg-white px-2 py-1 font-medium shadow-sm"
+        @click="handleConfirmFinishDay"
+      >
+        {{ strings.dayFinish.confirm }}
+      </button>
+      <button
+        type="button"
+        data-testid="cancel-finish-day-button"
+        class="rounded-md px-2 py-1 font-medium underline"
+        @click="confirmingFinishDay = false"
+      >
+        {{ strings.dayFinish.cancel }}
+      </button>
+    </div>
     <button
       v-else
       type="button"
       data-testid="finish-day-button"
       class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm"
-      @click="handleFinishDay"
+      @click="confirmingFinishDay = true"
     >
       {{ strings.dayFinish.finish }}
     </button>

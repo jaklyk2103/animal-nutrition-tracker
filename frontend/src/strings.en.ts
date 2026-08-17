@@ -25,6 +25,9 @@ export const en = {
   },
   dayFinish: {
     finish: 'Finish day',
+    confirmQuestion: 'Finish the day? New entries will count toward',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
     bannerPrefix: 'Day finished — new entries count toward',
     undo: 'Undo',
     viewFinishedDay: "View today's summary",

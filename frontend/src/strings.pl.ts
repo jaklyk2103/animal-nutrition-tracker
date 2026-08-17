@@ -27,6 +27,9 @@ export const pl: Strings = {
   },
   dayFinish: {
     finish: 'Zakończ dzień',
+    confirmQuestion: 'Zakończyć dzień? Nowe wpisy będą liczone do',
+    confirm: 'Potwierdź',
+    cancel: 'Anuluj',
     bannerPrefix: 'Dzień zakończony — nowe wpisy liczą się do',
     undo: 'Cofnij',
     viewFinishedDay: 'Zobacz podsumowanie dzisiejszego dnia',

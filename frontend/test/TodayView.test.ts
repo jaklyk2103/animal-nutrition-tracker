@@ -37,6 +37,12 @@ async function mountLoadedTodayView() {
   return wrapper;
 }
 
+async function finishDayViaConfirmation(wrapper: ReturnType<typeof mount>) {
+  await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+  await wrapper.find('[data-testid="confirm-finish-day-button"]').trigger('click');
+  await flushPromises();
+}
+
 async function submitPreparedEntry(wrapper: ReturnType<typeof mount>) {
   vi.mocked(createEntry).mockResolvedValue({
     id: '1',
@@ -135,14 +141,41 @@ describe('TodayView', () => {
     );
   });
 
-  it('finishing the day re-queries entries for tomorrow and shows a banner with the target date', async () => {
+  it('clicking Finish day only shows a confirmation and does not activate the mode', async () => {
     const wrapper = await mountLoadedTodayView();
     const tomorrow = nextLocalDateString(localDateString());
 
     await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
     await flushPromises();
 
+    const confirmation = wrapper.find('[data-testid="finish-day-confirmation"]');
+    expect(confirmation.exists()).toBe(true);
+    expect(confirmation.text()).toContain(tomorrow);
+    expect(wrapper.find('[data-testid="day-finished-banner"]').exists()).toBe(false);
+    expect(getEntries).not.toHaveBeenCalledWith(tomorrow);
+  });
+
+  it('cancelling the confirmation restores the Finish day button without activating', async () => {
+    const wrapper = await mountLoadedTodayView();
+
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await wrapper.find('[data-testid="cancel-finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="finish-day-confirmation"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="finish-day-button"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="day-finished-banner"]').exists()).toBe(false);
+    expect(getEntries).not.toHaveBeenCalledWith(nextLocalDateString(localDateString()));
+  });
+
+  it('confirming finishes the day, re-queries entries for tomorrow and shows a banner with the target date', async () => {
+    const wrapper = await mountLoadedTodayView();
+    const tomorrow = nextLocalDateString(localDateString());
+
+    await finishDayViaConfirmation(wrapper);
+
     expect(getEntries).toHaveBeenLastCalledWith(tomorrow);
+    expect(wrapper.find('[data-testid="finish-day-confirmation"]').exists()).toBe(false);
     const banner = wrapper.find('[data-testid="day-finished-banner"]');
     expect(banner.exists()).toBe(true);
     expect(banner.text()).toContain(tomorrow);
@@ -163,16 +196,14 @@ describe('TodayView', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Dry food');
 
-    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
-    await flushPromises();
+    await finishDayViaConfirmation(wrapper);
 
     expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Wet food');
   });
 
   it('sends tomorrow as the entry day while the day is finished', async () => {
     const wrapper = await mountLoadedTodayView();
-    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
-    await flushPromises();
+    await finishDayViaConfirmation(wrapper);
     await submitPreparedEntry(wrapper);
 
     expect(createEntry).toHaveBeenCalledWith(
@@ -183,8 +214,7 @@ describe('TodayView', () => {
 
   it('undo restores querying and logging for today', async () => {
     const wrapper = await mountLoadedTodayView();
-    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
-    await flushPromises();
+    await finishDayViaConfirmation(wrapper);
 
     await wrapper.find('[data-testid="undo-finish-day-button"]').trigger('click');
     await flushPromises();
@@ -196,8 +226,7 @@ describe('TodayView', () => {
 
   it('links from the banner to the finished day detail page', async () => {
     const wrapper = await mountLoadedTodayView();
-    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
-    await flushPromises();
+    await finishDayViaConfirmation(wrapper);
 
     const link = wrapper
       .findAllComponents(RouterLinkStub)
