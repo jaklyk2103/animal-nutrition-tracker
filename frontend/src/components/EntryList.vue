@@ -3,6 +3,10 @@ import { ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
+import PencilSquareIcon from './icons/PencilSquareIcon.vue';
+import TrashIcon from './icons/TrashIcon.vue';
+import CheckIcon from './icons/CheckIcon.vue';
+import XMarkIcon from './icons/XMarkIcon.vue';
 
 export interface ListEntry {
   id: string;
@@ -49,11 +53,18 @@ function typeLabel(type: string): string {
 const editingId = ref<string | null>(null);
 const editAmount = ref('');
 const editTime = ref('');
+const confirmingDeleteId = ref<string | null>(null);
 
 function startEdit(entry: ListEntry) {
   editingId.value = entry.id;
   editAmount.value = String(entry.grossWeightGrams ?? entry.nettoWeightGrams ?? '');
   editTime.value = localTimeString(new Date(entry.timestamp));
+  confirmingDeleteId.value = null;
+}
+
+function confirmDelete(entry: ListEntry) {
+  confirmingDeleteId.value = null;
+  emit('delete', { role: entry.role, id: entry.id });
 }
 
 function cancelEdit() {
@@ -135,17 +146,21 @@ function saveEdit(entry: ListEntry) {
         </label>
         <button
           data-testid="save-edit-button"
-          class="text-xs font-medium text-indigo-600"
+          :aria-label="strings.entryList.save"
+          :title="strings.entryList.save"
+          class="flex h-9 w-9 items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-50"
           @click="saveEdit(entry)"
         >
-          {{ strings.entryList.save }}
+          <CheckIcon />
         </button>
         <button
           data-testid="cancel-edit-button"
-          class="text-xs font-medium text-slate-500"
+          :aria-label="strings.entryList.cancel"
+          :title="strings.entryList.cancel"
+          class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
           @click="cancelEdit"
         >
-          {{ strings.entryList.cancel }}
+          <XMarkIcon />
         </button>
       </div>
       <div v-else class="flex items-center justify-between">
@@ -161,20 +176,49 @@ function saveEdit(entry: ListEntry) {
             ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
           </span>
         </div>
-        <div class="flex gap-2">
+        <div
+          v-if="confirmingDeleteId === entry.id"
+          class="flex items-center gap-1"
+          data-testid="delete-confirmation"
+        >
+          <span class="text-xs font-medium text-red-600">{{ strings.entryList.deleteQuestion }}</span>
+          <button
+            data-testid="confirm-delete-button"
+            :aria-label="strings.entryList.delete"
+            :title="strings.entryList.delete"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-red-600 hover:bg-red-50"
+            @click="confirmDelete(entry)"
+          >
+            <CheckIcon />
+          </button>
+          <button
+            data-testid="cancel-delete-button"
+            :aria-label="strings.entryList.cancel"
+            :title="strings.entryList.cancel"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+            @click="confirmingDeleteId = null"
+          >
+            <XMarkIcon />
+          </button>
+        </div>
+        <div v-else class="flex gap-1">
           <button
             data-testid="edit-button"
-            class="text-xs font-medium text-indigo-600"
+            :aria-label="strings.entryList.edit"
+            :title="strings.entryList.edit"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-50"
             @click="startEdit(entry)"
           >
-            {{ strings.entryList.edit }}
+            <PencilSquareIcon />
           </button>
           <button
             data-testid="delete-button"
-            class="text-xs font-medium text-red-600"
-            @click="$emit('delete', { role: entry.role, id: entry.id })"
+            :aria-label="strings.entryList.delete"
+            :title="strings.entryList.delete"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-red-600 hover:bg-red-50"
+            @click="confirmingDeleteId = entry.id"
           >
-            {{ strings.entryList.delete }}
+            <TrashIcon />
           </button>
         </div>
       </div>

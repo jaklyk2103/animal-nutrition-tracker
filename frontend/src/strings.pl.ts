@@ -40,6 +40,7 @@ export const pl: Strings = {
   entryList: {
     edit: 'Edytuj',
     delete: 'Usuń',
+    deleteQuestion: 'Usunąć?',
     save: 'Zapisz',
     cancel: 'Anuluj',
   },

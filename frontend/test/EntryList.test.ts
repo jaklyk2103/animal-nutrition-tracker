@@ -134,10 +134,66 @@ describe('EntryList', () => {
     expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('180');
   });
 
-  it('emits delete with role and id when its delete button is clicked', async () => {
+  it('renders icon-only edit and delete buttons with accessible labels', () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    const editButton = wrapper.find('[data-testid="edit-button"]');
+    const deleteButton = wrapper.find('[data-testid="delete-button"]');
+
+    expect(editButton.find('svg').exists()).toBe(true);
+    expect(editButton.attributes('aria-label')).toBe('Edit');
+    expect(editButton.text()).toBe('');
+    expect(deleteButton.find('svg').exists()).toBe(true);
+    expect(deleteButton.attributes('aria-label')).toBe('Delete');
+    expect(deleteButton.text()).toBe('');
+  });
+
+  it('renders icon-only save and cancel buttons with accessible labels in edit mode', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
+
+    const saveButton = wrapper.find('[data-testid="save-edit-button"]');
+    const cancelButton = wrapper.find('[data-testid="cancel-edit-button"]');
+    expect(saveButton.find('svg').exists()).toBe(true);
+    expect(saveButton.attributes('aria-label')).toBe('Save');
+    expect(cancelButton.find('svg').exists()).toBe(true);
+    expect(cancelButton.attributes('aria-label')).toBe('Cancel');
+  });
+
+  it('clicking delete shows an inline confirmation instead of deleting immediately', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
     await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+
+    expect(wrapper.emitted('delete')).toBeUndefined();
+    const confirmation = wrapper.find('[data-testid="delete-confirmation"]');
+    expect(confirmation.exists()).toBe(true);
+    expect(confirmation.text()).toContain('Delete?');
+  });
+
+  it('confirming the delete emits delete with role and id', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+    await wrapper.find('[data-testid="confirm-delete-button"]').trigger('click');
+
     expect(wrapper.emitted('delete')?.[0]).toEqual([{ role: 'consumed', id: '2' }]);
+    expect(wrapper.find('[data-testid="delete-confirmation"]').exists()).toBe(false);
+  });
+
+  it('cancelling the delete confirmation emits nothing and restores the action buttons', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+    await wrapper.find('[data-testid="cancel-delete-button"]').trigger('click');
+
+    expect(wrapper.emitted('delete')).toBeUndefined();
+    expect(wrapper.find('[data-testid="delete-confirmation"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-testid="delete-button"]')).toHaveLength(2);
+  });
+
+  it('only shows the delete confirmation for one row at a time', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await wrapper.findAll('[data-testid="delete-button"]')[0].trigger('click');
+    await wrapper.findAll('[data-testid="delete-button"]')[0].trigger('click');
+
+    expect(wrapper.findAll('[data-testid="delete-confirmation"]')).toHaveLength(1);
   });
 
   it('re-renders role and type labels in Polish after switching language', async () => {

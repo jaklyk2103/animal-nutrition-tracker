@@ -38,6 +38,7 @@ export const en = {
   entryList: {
     edit: 'Edit',
     delete: 'Delete',
+    deleteQuestion: 'Delete?',
     save: 'Save',
     cancel: 'Cancel',
   },
