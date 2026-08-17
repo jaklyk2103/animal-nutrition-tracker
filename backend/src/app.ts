@@ -4,6 +4,7 @@ import {
   isValidRole,
   isValidType,
   isValidTimestamp,
+  isValidDayString,
   ValidationError,
   NotFoundError,
   validateEntryPayload,
@@ -80,10 +81,18 @@ export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 
         }
         timestamp = req.body.timestamp;
       }
+      let day: string | undefined;
+      if (req.body?.day !== undefined) {
+        if (!isValidDayString(req.body.day)) {
+          throw new ValidationError('day must be a YYYY-MM-DD date string');
+        }
+        day = req.body.day;
+      }
       const cleaned = validateEntryPayload(role, req.body, data, { now: now(), entryTimestamp: timestamp });
       const { data: nextData, entry } = addEntry(data, role, cleaned, {
         id: idGenerator(),
         timestamp,
+        day,
       });
       await store.writeData(nextData);
       res.status(201).json(entry);

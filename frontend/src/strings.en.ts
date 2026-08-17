@@ -23,6 +23,12 @@ export const en = {
     drink: 'Drink',
     noneLogged: 'None logged',
   },
+  dayFinish: {
+    finish: 'Finish day',
+    bannerPrefix: 'Day finished — new entries count toward',
+    undo: 'Undo',
+    viewFinishedDay: "View today's summary",
+  },
   history: {
     heading: 'History',
   },

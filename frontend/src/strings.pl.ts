@@ -25,6 +25,12 @@ export const pl: Strings = {
     drink: 'Napój',
     noneLogged: 'Brak wpisów',
   },
+  dayFinish: {
+    finish: 'Zakończ dzień',
+    bannerPrefix: 'Dzień zakończony — nowe wpisy liczą się do',
+    undo: 'Cofnij',
+    viewFinishedDay: 'Zobacz podsumowanie dzisiejszego dnia',
+  },
   history: {
     heading: 'Historia',
   },

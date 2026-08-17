@@ -19,6 +19,7 @@ export interface EntryPayload {
 export interface Entry extends EntryPayload {
   id: string;
   timestamp: string;
+  day?: string;
 }
 
 export interface EntryWithRole extends Entry {
@@ -51,6 +52,14 @@ export function isValidType(type: unknown): type is EntryType {
 
 export function isValidTimestamp(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+}
+
+export function isValidDayString(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(new Date(value).getTime())
+  );
 }
 
 export function toLocalDateString(timestamp: string, tzOffsetMinutes: number): string {
@@ -193,9 +202,9 @@ export function addEntry(
   data: Data,
   role: Role,
   cleanedPayload: EntryPayload,
-  { id, timestamp }: { id: string; timestamp: string }
+  { id, timestamp, day }: { id: string; timestamp: string; day?: string }
 ): { data: Data; entry: Entry } {
-  const entry: Entry = { id, timestamp, ...cleanedPayload };
+  const entry: Entry = { id, timestamp, ...(day !== undefined && { day }), ...cleanedPayload };
   const next: Data = { ...data, [role]: [...data[role], entry] };
   return { data: next, entry };
 }
@@ -211,8 +220,14 @@ export function updateEntry(
   if (index === -1) {
     throw new NotFoundError(`No ${role} entry with id ${id}`);
   }
-  const timestamp = options.timestamp ?? data[role][index].timestamp;
-  const updatedEntry: Entry = { id, timestamp, ...cleanedPayload };
+  const existing = data[role][index];
+  const timestamp = options.timestamp ?? existing.timestamp;
+  const updatedEntry: Entry = {
+    id,
+    timestamp,
+    ...(existing.day !== undefined && { day: existing.day }),
+    ...cleanedPayload,
+  };
   const nextList = [...data[role]];
   nextList[index] = updatedEntry;
   return { ...data, [role]: nextList };
@@ -227,10 +242,12 @@ export function deleteEntry(data: Data, role: Role, id: string): Data {
   return { ...data, [role]: nextList };
 }
 
+function entryDay(entry: Entry, tzOffsetMinutes: number): string {
+  return entry.day ?? toLocalDateString(entry.timestamp, tzOffsetMinutes);
+}
+
 export function entriesForDate(data: Data, dateStr: string, tzOffsetMinutes: number = 0): EntryWithRole[] {
-  const merged = allEntries(data).filter(
-    (e) => toLocalDateString(e.timestamp, tzOffsetMinutes) === dateStr
-  );
+  const merged = allEntries(data).filter((e) => entryDay(e, tzOffsetMinutes) === dateStr);
   merged.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   return merged;
 }
@@ -239,7 +256,7 @@ export function computeSummary(data: Data, tzOffsetMinutes: number = 0): Summary
   const byDate = new Map<string, { food: Map<string, number>; drink: Map<string, number> }>();
 
   for (const entry of data.consumed) {
-    const date = toLocalDateString(entry.timestamp, tzOffsetMinutes);
+    const date = entryDay(entry, tzOffsetMinutes);
     const bucket = byDate.get(date) ?? { food: new Map<string, number>(), drink: new Map<string, number>() };
     const labelMap = entry.type === 'FOOD' ? bucket.food : bucket.drink;
     labelMap.set(entry.description, (labelMap.get(entry.description) ?? 0) + (entry.nettoWeightGrams ?? 0));

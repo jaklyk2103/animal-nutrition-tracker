@@ -516,6 +516,32 @@ describe('entriesForDate', () => {
     const localResult = entriesForDate(data, '2026-07-29', -120);
     expect(localResult.map((e) => e.id)).toEqual(['a']);
   });
+
+  it('prefers the explicit day over the timestamp-derived date', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: '2026-08-17T20:13:00.000Z', day: '2026-08-18' }
+    ));
+
+    expect(entriesForDate(data, '2026-08-17').map((e) => e.id)).toEqual([]);
+    expect(entriesForDate(data, '2026-08-18').map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('ignores tzOffsetMinutes for entries carrying an explicit day', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'prepared',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 },
+      { id: 'a', timestamp: '2026-08-17T10:00:00.000Z', day: '2026-08-18' }
+    ));
+
+    expect(entriesForDate(data, '2026-08-18', -120).map((e) => e.id)).toEqual(['a']);
+    expect(entriesForDate(data, '2026-08-17', -120)).toEqual([]);
+  });
 });
 
 describe('computeSummary', () => {
@@ -584,6 +610,20 @@ describe('computeSummary', () => {
 
     const localSummary = computeSummary(data, -120);
     expect(localSummary[0].date).toBe('2026-07-29');
+  });
+
+  it('buckets a consumed entry under its explicit day instead of the timestamp date', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'FOOD', description: 'Dry food', nettoWeightGrams: 25 },
+      { id: 'a', timestamp: '2026-08-17T20:13:00.000Z', day: '2026-08-18' }
+    ));
+
+    const summary = computeSummary(data);
+    expect(summary).toHaveLength(1);
+    expect(summary[0].date).toBe('2026-08-18');
   });
 
   it('omits prepared entries from the summary entirely', () => {

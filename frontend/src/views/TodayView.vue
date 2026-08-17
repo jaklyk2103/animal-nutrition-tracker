@@ -16,6 +16,7 @@ import DaySummary from '../components/DaySummary.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 import { useEntryEditing } from '../composables/useEntryEditing';
 import { strings } from '../strings';
+import { isDayFinished, effectiveDate, finishDay, undoFinishDay } from '../dayFinish';
 
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
@@ -49,7 +50,7 @@ function describeLatestPrepared(type: EntryType): string {
 
 async function loadEntries() {
   try {
-    entries.value = await getEntries(localDateString());
+    entries.value = await getEntries(effectiveDate.value);
   } finally {
     entriesLoading.value = false;
   }
@@ -57,11 +58,10 @@ async function loadEntries() {
 
 async function loadTodaySummary() {
   try {
-    const todayLocal = localDateString();
     const summary = await getSummary();
-    const today = summary.find((row) => row.date === todayLocal);
-    todayFood.value = today?.food ?? [];
-    todayDrink.value = today?.drink ?? [];
+    const effectiveRow = summary.find((row) => row.date === effectiveDate.value);
+    todayFood.value = effectiveRow?.food ?? [];
+    todayDrink.value = effectiveRow?.drink ?? [];
   } finally {
     summaryLoading.value = false;
   }
@@ -93,11 +93,21 @@ async function submit(
 ) {
   try {
     error.value = '';
-    await createEntry(role, payload);
+    await createEntry(role, { ...payload, day: effectiveDate.value });
     await refresh();
   } catch (err) {
     error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
   }
+}
+
+async function handleFinishDay() {
+  finishDay();
+  await refresh();
+}
+
+async function handleUndoFinishDay() {
+  undoFinishDay();
+  await refresh();
 }
 
 const { handleEdit, handleDelete } = useEntryEditing(refresh, (msg) => {
@@ -110,6 +120,40 @@ onMounted(refresh);
 <template>
   <div class="space-y-4">
     <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
+
+    <div
+      v-if="isDayFinished"
+      data-testid="day-finished-banner"
+      class="space-y-1 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800"
+    >
+      <p>
+        {{ strings.dayFinish.bannerPrefix }} <span class="font-medium">{{ effectiveDate }}</span>
+        <button
+          type="button"
+          data-testid="undo-finish-day-button"
+          class="ml-2 font-medium underline"
+          @click="handleUndoFinishDay"
+        >
+          {{ strings.dayFinish.undo }}
+        </button>
+      </p>
+      <router-link
+        :to="{ name: 'day-detail', params: { date: localDateString() } }"
+        data-testid="finished-day-link"
+        class="block underline"
+      >
+        {{ strings.dayFinish.viewFinishedDay }}
+      </router-link>
+    </div>
+    <button
+      v-else
+      type="button"
+      data-testid="finish-day-button"
+      class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm"
+      @click="handleFinishDay"
+    >
+      {{ strings.dayFinish.finish }}
+    </button>
 
     <DaySummary :food="todayFood" :drink="todayDrink" :loading="summaryLoading" />
 

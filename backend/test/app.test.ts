@@ -39,6 +39,50 @@ describe('POST /entries/:role', () => {
     expect(store._getData().prepared).toEqual([response.body]);
   });
 
+  it('stores the provided day on the created entry', async () => {
+    const store = fakeStore();
+    const app = createApp({
+      store,
+      now: () => new Date('2026-08-17T20:13:00.000Z'),
+      idGenerator: () => 'fixed-id',
+    });
+
+    const response = await request(app)
+      .post('/entries/prepared')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, day: '2026-08-18' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.day).toBe('2026-08-18');
+    expect(store._getData().prepared[0].day).toBe('2026-08-18');
+  });
+
+  it('returns 400 for a malformed day', async () => {
+    const store = fakeStore();
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .post('/entries/prepared')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, day: '18-08-2026' });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('creates an entry without a day when none is provided', async () => {
+    const store = fakeStore();
+    const app = createApp({
+      store,
+      now: () => new Date('2026-08-17T20:13:00.000Z'),
+      idGenerator: () => 'fixed-id',
+    });
+
+    const response = await request(app)
+      .post('/entries/prepared')
+      .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.day).toBeUndefined();
+  });
+
   it('returns 400 for an invalid payload', async () => {
     const store = fakeStore();
     const app = createApp({ store });
@@ -209,6 +253,33 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.timestamp).toBe('2026-07-27T08:00:00.000Z');
+  });
+
+  it('preserves the stored day when an entry is updated', async () => {
+    const data = emptyData();
+    data.consumed.push({
+      id: 'e1',
+      timestamp: '2026-08-17T20:13:00.000Z',
+      day: '2026-08-18',
+      type: 'FOOD',
+      description: 'Dry food',
+      nettoWeightGrams: 30,
+    });
+    const store = fakeStore(data);
+    const app = createApp({ store });
+
+    const response = await request(app)
+      .patch('/entries/consumed/e1')
+      .send({
+        type: 'FOOD',
+        description: 'Dry food',
+        nettoWeightGrams: 45,
+        timestamp: '2026-08-17T21:00:00.000Z',
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.day).toBe('2026-08-18');
+    expect(store._getData().consumed[0].day).toBe('2026-08-18');
   });
 
   it('returns 400 for an invalid timestamp on PATCH', async () => {

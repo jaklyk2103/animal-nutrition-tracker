@@ -26,6 +26,7 @@ export interface EntryPayload {
   type: EntryType;
   description: string;
   timestamp?: string;
+  day?: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
 }

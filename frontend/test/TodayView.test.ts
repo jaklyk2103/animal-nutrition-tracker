@@ -15,13 +15,52 @@ vi.mock('../src/api/client', async () => {
 });
 
 import TodayView from '../src/views/TodayView.vue';
-import { getEntries, getSummary, getLabels, localDateString, type Entry, type SummaryRow } from '../src/api/client';
+import {
+  getEntries,
+  getSummary,
+  getLabels,
+  createEntry,
+  localDateString,
+  type Entry,
+  type SummaryRow,
+} from '../src/api/client';
+import { undoFinishDay, nextLocalDateString } from '../src/dayFinish';
+
+async function mountLoadedTodayView() {
+  vi.mocked(getEntries).mockResolvedValue([]);
+  vi.mocked(getSummary).mockResolvedValue([]);
+  vi.mocked(getLabels).mockResolvedValue([]);
+  const wrapper = mount(TodayView, {
+    global: { stubs: { RouterLink: RouterLinkStub } },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+async function submitPreparedEntry(wrapper: ReturnType<typeof mount>) {
+  vi.mocked(createEntry).mockResolvedValue({
+    id: '1',
+    type: 'FOOD',
+    description: 'Dry food',
+    timestamp: new Date().toISOString(),
+    role: 'prepared',
+    nettoWeightGrams: 50,
+  });
+  const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
+  await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
+  await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
+  await preparedPanel.find('[data-testid="time-input"]').setValue('20:00');
+  await preparedPanel.find('form').trigger('submit.prevent');
+  await flushPromises();
+}
 
 describe('TodayView', () => {
   afterEach(() => {
     vi.mocked(getEntries).mockReset();
     vi.mocked(getSummary).mockReset();
     vi.mocked(getLabels).mockReset();
+    vi.mocked(createEntry).mockReset();
+    undoFinishDay();
   });
 
   it('shows skeletons for summary and entries on first load, then reveals each independently as its data resolves', async () => {
@@ -84,5 +123,86 @@ describe('TodayView', () => {
     expect(wrapper.find('[data-testid="entry-row-skeleton"]').exists()).toBe(false);
     await flushPromises();
     expect(wrapper.find('[data-testid="entry-row-skeleton"]').exists()).toBe(false);
+  });
+
+  it('sends today as the entry day when the day is not finished', async () => {
+    const wrapper = await mountLoadedTodayView();
+    await submitPreparedEntry(wrapper);
+
+    expect(createEntry).toHaveBeenCalledWith(
+      'prepared',
+      expect.objectContaining({ day: localDateString() })
+    );
+  });
+
+  it('finishing the day re-queries entries for tomorrow and shows a banner with the target date', async () => {
+    const wrapper = await mountLoadedTodayView();
+    const tomorrow = nextLocalDateString(localDateString());
+
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    expect(getEntries).toHaveBeenLastCalledWith(tomorrow);
+    const banner = wrapper.find('[data-testid="day-finished-banner"]');
+    expect(banner.exists()).toBe(true);
+    expect(banner.text()).toContain(tomorrow);
+    expect(wrapper.find('[data-testid="finish-day-button"]').exists()).toBe(false);
+  });
+
+  it('shows the summary of the effective (next) day while the day is finished', async () => {
+    const tomorrow = nextLocalDateString(localDateString());
+    vi.mocked(getEntries).mockResolvedValue([]);
+    vi.mocked(getSummary).mockResolvedValue([
+      { date: localDateString(), food: [{ description: 'Dry food', grams: 35 }], drink: [] },
+      { date: tomorrow, food: [{ description: 'Wet food', grams: 70 }], drink: [] },
+    ]);
+    vi.mocked(getLabels).mockResolvedValue([]);
+    const wrapper = mount(TodayView, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Dry food');
+
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Wet food');
+  });
+
+  it('sends tomorrow as the entry day while the day is finished', async () => {
+    const wrapper = await mountLoadedTodayView();
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await flushPromises();
+    await submitPreparedEntry(wrapper);
+
+    expect(createEntry).toHaveBeenCalledWith(
+      'prepared',
+      expect.objectContaining({ day: nextLocalDateString(localDateString()) })
+    );
+  });
+
+  it('undo restores querying and logging for today', async () => {
+    const wrapper = await mountLoadedTodayView();
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    await wrapper.find('[data-testid="undo-finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    expect(getEntries).toHaveBeenLastCalledWith(localDateString());
+    expect(wrapper.find('[data-testid="day-finished-banner"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="finish-day-button"]').exists()).toBe(true);
+  });
+
+  it('links from the banner to the finished day detail page', async () => {
+    const wrapper = await mountLoadedTodayView();
+    await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
+    await flushPromises();
+
+    const link = wrapper
+      .findAllComponents(RouterLinkStub)
+      .find((l) => l.attributes('data-testid') === 'finished-day-link');
+    expect(link).toBeDefined();
+    expect(link!.props('to')).toEqual({ name: 'day-detail', params: { date: localDateString() } });
   });
 });
