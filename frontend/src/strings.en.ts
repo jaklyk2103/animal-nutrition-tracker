@@ -35,6 +35,9 @@ export const en = {
   history: {
     heading: 'History',
   },
+  auth: {
+    logout: 'Log out',
+  },
   login: {
     title: 'Log in',
     username: 'Username',

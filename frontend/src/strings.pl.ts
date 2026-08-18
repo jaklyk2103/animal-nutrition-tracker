@@ -37,6 +37,9 @@ export const pl: Strings = {
   history: {
     heading: 'Historia',
   },
+  auth: {
+    logout: 'Wyloguj',
+  },
   login: {
     title: 'Zaloguj się',
     username: 'Nazwa użytkownika',
