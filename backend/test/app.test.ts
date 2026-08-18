@@ -1,8 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
+import type { Express } from 'express';
 import { createApp } from '../src/app';
 import { emptyData, addEntry, type Data } from '../src/entries';
 import type { Store } from '../src/store';
+import type { TokenVerifier } from '../src/auth/tokenVerifier';
+
+function fakeTokenVerifier(): TokenVerifier {
+  return { verify: vi.fn(async () => ({ sub: 'test-user', email: 'test@example.com' })) };
+}
+
+function api(app: Express) {
+  const authed = (test: request.Test) => test.set('Authorization', 'Bearer test-token');
+  return {
+    get: (path: string) => authed(request(app).get(path)),
+    post: (path: string) => authed(request(app).post(path)),
+    patch: (path: string) => authed(request(app).patch(path)),
+    delete: (path: string) => authed(request(app).delete(path)),
+  };
+}
 
 function fakeStore(initialData: Data = emptyData()): Store & { _getData: () => Data } {
   let data = initialData;
@@ -20,11 +36,12 @@ describe('POST /entries/:role', () => {
     const store = fakeStore();
     const app = createApp({
       store,
+      tokenVerifier: fakeTokenVerifier(),
       now: () => new Date('2026-07-27T10:00:00.000Z'),
       idGenerator: () => 'fixed-id',
     });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
 
@@ -43,11 +60,12 @@ describe('POST /entries/:role', () => {
     const store = fakeStore();
     const app = createApp({
       store,
+      tokenVerifier: fakeTokenVerifier(),
       now: () => new Date('2026-08-17T20:13:00.000Z'),
       idGenerator: () => 'fixed-id',
     });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, day: '2026-08-18' });
 
@@ -58,9 +76,9 @@ describe('POST /entries/:role', () => {
 
   it('returns 400 for a malformed day', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, day: '18-08-2026' });
 
@@ -71,11 +89,12 @@ describe('POST /entries/:role', () => {
     const store = fakeStore();
     const app = createApp({
       store,
+      tokenVerifier: fakeTokenVerifier(),
       now: () => new Date('2026-08-17T20:13:00.000Z'),
       idGenerator: () => 'fixed-id',
     });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 });
 
@@ -85,18 +104,18 @@ describe('POST /entries/:role', () => {
 
   it('returns 400 for an invalid payload', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).post('/entries/prepared').send({});
+    const response = await api(app).post('/entries/prepared').send({});
 
     expect(response.status).toBe(400);
   });
 
   it('returns 400 for an unknown role', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/not-a-role')
       .send({ type: 'FOOD', description: 'x', nettoWeightGrams: 1 });
 
@@ -105,9 +124,9 @@ describe('POST /entries/:role', () => {
 
   it('returns 400 for a consumed entry whose label is not recent', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/consumed')
       .send({ type: 'FOOD', description: 'Unknown', nettoWeightGrams: 10 });
 
@@ -125,11 +144,12 @@ describe('POST /entries/:role', () => {
     const store = fakeStore(data);
     const app = createApp({
       store,
+      tokenVerifier: fakeTokenVerifier(),
       now: () => new Date('2026-07-28T07:00:00.000Z'),
       idGenerator: () => 'b',
     });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/consumed')
       .send({ type: 'FOOD', description: 'Dry food', grossWeightGrams: 180 });
 
@@ -139,9 +159,9 @@ describe('POST /entries/:role', () => {
 
   it('uses a client-supplied timestamp when provided', async () => {
     const store = fakeStore();
-    const app = createApp({ store, idGenerator: () => 'fixed-id' });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier(), idGenerator: () => 'fixed-id' });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({
         type: 'FOOD',
@@ -177,11 +197,12 @@ describe('POST /entries/:role', () => {
     const store = fakeStore(data);
     const app = createApp({
       store,
+      tokenVerifier: fakeTokenVerifier(),
       now: () => new Date('2026-07-27T13:00:00.000Z'),
       idGenerator: () => 'd',
     });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/consumed')
       .send({
         type: 'FOOD',
@@ -198,9 +219,9 @@ describe('POST /entries/:role', () => {
 
   it('returns 400 for an invalid timestamp', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .post('/entries/prepared')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50, timestamp: 'not-a-date' });
 
@@ -219,9 +240,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .patch('/entries/consumed/e1')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 45 });
 
@@ -240,9 +261,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .patch('/entries/consumed/e1')
       .send({
         type: 'FOOD',
@@ -266,9 +287,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .patch('/entries/consumed/e1')
       .send({
         type: 'FOOD',
@@ -292,9 +313,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .patch('/entries/consumed/e1')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 30, timestamp: 'not-a-date' });
 
@@ -303,9 +324,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
 
   it('returns 404 updating a missing entry', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app)
+    const response = await api(app)
       .patch('/entries/consumed/missing')
       .send({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 45 });
 
@@ -322,9 +343,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
       nettoWeightGrams: 20,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).delete('/entries/consumed/d1');
+    const response = await api(app).delete('/entries/consumed/d1');
 
     expect(response.status).toBe(204);
     expect(store._getData().consumed).toEqual([]);
@@ -332,9 +353,9 @@ describe('PATCH and DELETE /entries/:role/:id', () => {
 
   it('returns 404 deleting a missing entry', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).delete('/entries/consumed/missing');
+    const response = await api(app).delete('/entries/consumed/missing');
 
     expect(response.status).toBe(404);
   });
@@ -358,9 +379,9 @@ describe('GET /entries', () => {
       nettoWeightGrams: 10,
     });
     const store = fakeStore(data);
-    const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier(), now: () => new Date('2026-07-27T12:00:00.000Z') });
 
-    const response = await request(app).get('/entries');
+    const response = await api(app).get('/entries');
 
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
@@ -384,9 +405,9 @@ describe('GET /entries', () => {
       nettoWeightGrams: 10,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).get('/entries?date=2026-07-26');
+    const response = await api(app).get('/entries?date=2026-07-26');
 
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['b']);
   });
@@ -401,9 +422,9 @@ describe('GET /entries', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).get('/entries?date=2026-07-29&tzOffsetMinutes=-120');
+    const response = await api(app).get('/entries?date=2026-07-29&tzOffsetMinutes=-120');
 
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
@@ -424,9 +445,9 @@ describe('GET /entries', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store, now: () => new Date('2026-07-29T23:30:00.000Z') });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier(), now: () => new Date('2026-07-29T23:30:00.000Z') });
 
-    const response = await request(app).get('/entries?tzOffsetMinutes=-120');
+    const response = await api(app).get('/entries?tzOffsetMinutes=-120');
 
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
@@ -442,9 +463,9 @@ describe('GET /entries', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier(), now: () => new Date('2026-07-27T12:00:00.000Z') });
 
-    const response = await request(app).get('/entries?tzOffsetMinutes=99999999');
+    const response = await api(app).get('/entries?tzOffsetMinutes=99999999');
 
     expect(response.status).toBe(200);
     expect(response.body.map((e: { id: string }) => e.id)).toEqual(['a']);
@@ -462,9 +483,9 @@ describe('GET /summary', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).get('/summary');
+    const response = await api(app).get('/summary');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
@@ -482,9 +503,9 @@ describe('GET /summary', () => {
       nettoWeightGrams: 30,
     });
     const store = fakeStore(data);
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).get('/summary?tzOffsetMinutes=-120');
+    const response = await api(app).get('/summary?tzOffsetMinutes=-120');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
@@ -504,9 +525,9 @@ describe('GET /labels', () => {
       nettoWeightGrams: 50,
     });
     const store = fakeStore(data);
-    const app = createApp({ store, now: () => new Date('2026-07-27T12:00:00.000Z') });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier(), now: () => new Date('2026-07-27T12:00:00.000Z') });
 
-    const response = await request(app).get('/labels?type=FOOD');
+    const response = await api(app).get('/labels?type=FOOD');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(['Dry food']);
@@ -514,10 +535,18 @@ describe('GET /labels', () => {
 
   it('returns 400 for a missing or invalid type', async () => {
     const store = fakeStore();
-    const app = createApp({ store });
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
 
-    const response = await request(app).get('/labels');
+    const response = await api(app).get('/labels');
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe('authentication', () => {
+  it('rejects requests without a bearer token', async () => {
+    const app = createApp({ store: fakeStore(), tokenVerifier: fakeTokenVerifier() });
+    const response = await request(app).get('/summary');
+    expect(response.status).toBe(401);
   });
 });
