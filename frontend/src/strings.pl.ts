@@ -37,6 +37,13 @@ export const pl: Strings = {
   history: {
     heading: 'Historia',
   },
+  login: {
+    title: 'Zaloguj się',
+    username: 'Nazwa użytkownika',
+    password: 'Hasło',
+    submit: 'Zaloguj',
+    error: 'Nieprawidłowa nazwa użytkownika lub hasło',
+  },
   entryList: {
     edit: 'Edytuj',
     delete: 'Usuń',

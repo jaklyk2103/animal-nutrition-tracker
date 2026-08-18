@@ -35,6 +35,13 @@ export const en = {
   history: {
     heading: 'History',
   },
+  login: {
+    title: 'Log in',
+    username: 'Username',
+    password: 'Password',
+    submit: 'Log in',
+    error: 'Incorrect username or password',
+  },
   entryList: {
     edit: 'Edit',
     delete: 'Delete',
