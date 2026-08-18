@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import TodayView from '../views/TodayView.vue';
 import HistoryView from '../views/HistoryView.vue';
@@ -21,5 +22,11 @@ router.beforeEach((to) => {
   }
   if (to.name === 'login' && isAuthenticated.value) {
     return { name: 'today' };
+  }
+});
+
+watch(isAuthenticated, (authenticated) => {
+  if (!authenticated && router.currentRoute.value.name !== 'login') {
+    router.push({ name: 'login' });
   }
 });

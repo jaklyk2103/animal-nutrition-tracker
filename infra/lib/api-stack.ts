@@ -31,6 +31,7 @@ export class ApiStack extends Stack {
         requireDigits: true,
         requireSymbols: false,
       },
+      featurePlan: cognito.FeaturePlan.LITE,
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
@@ -39,12 +40,15 @@ export class ApiStack extends Stack {
       accessTokenValidity: Duration.hours(1),
       idTokenValidity: Duration.hours(1),
       refreshTokenValidity: Duration.days(60),
+      disableOAuth: true,
+      preventUserExistenceErrors: true,
     });
 
     const apiFunction = new lambdaNode.NodejsFunction(this, 'ApiFunction', {
       entry: path.join(__dirname, '..', '..', 'backend', 'src', 'lambda.ts'),
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_20_X,
+      timeout: Duration.seconds(10),
       environment: {
         DATA_BUCKET_NAME: dataBucket.bucketName,
         COGNITO_USER_POOL_ID: userPool.userPoolId,

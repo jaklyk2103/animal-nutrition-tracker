@@ -8,7 +8,8 @@ const activeRouteName = computed(() => String(route.name ?? ''));
 </script>
 
 <template>
-  <AppShell :active-route-name="activeRouteName">
+  <router-view v-if="activeRouteName === 'login'" />
+  <AppShell v-else :active-route-name="activeRouteName">
     <router-view />
   </AppShell>
 </template>
