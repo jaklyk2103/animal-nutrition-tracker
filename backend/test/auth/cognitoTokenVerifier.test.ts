@@ -33,4 +33,12 @@ describe('createCognitoTokenVerifier', () => {
     const verifier = createCognitoTokenVerifier({ userPoolId: 'pool-1', clientId: 'client-1' });
     await expect(verifier.verify('bad-token')).rejects.toThrow(InvalidTokenError);
   });
+
+  it('rejects with InvalidTokenError when email claim is missing', async () => {
+    const verify = vi.fn(async () => ({ sub: 'abc-123' }));
+    vi.mocked(CognitoJwtVerifier.create).mockReturnValue({ verify } as never);
+
+    const verifier = createCognitoTokenVerifier({ userPoolId: 'pool-1', clientId: 'client-1' });
+    await expect(verifier.verify('token-without-email')).rejects.toThrow(InvalidTokenError);
+  });
 });

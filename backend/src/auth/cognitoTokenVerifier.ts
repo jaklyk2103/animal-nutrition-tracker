@@ -18,8 +18,14 @@ export function createCognitoTokenVerifier({
     async verify(token: string): Promise<VerifiedUser> {
       try {
         const payload = await verifier.verify(token);
-        return { sub: String(payload.sub), email: String(payload.email) };
-      } catch {
+        if (typeof payload.email !== 'string') {
+          throw new InvalidTokenError('Invalid Cognito token');
+        }
+        return { sub: String(payload.sub), email: payload.email };
+      } catch (error) {
+        if (error instanceof InvalidTokenError) {
+          throw error;
+        }
         throw new InvalidTokenError('Invalid Cognito token');
       }
     },
