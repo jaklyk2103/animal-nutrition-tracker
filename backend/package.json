@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.600.0",
+    "aws-jwt-verify": "^5.2.1",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.3",
     "serverless-http": "^3.2.0",
