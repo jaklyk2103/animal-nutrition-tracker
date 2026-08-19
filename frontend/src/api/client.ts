@@ -1,3 +1,5 @@
+import { getIdToken, logout } from '../auth/session';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
 export function localDateString(date: Date = new Date()): string {
@@ -48,9 +50,17 @@ export interface SummaryRow {
   drink: LabelAmount[];
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${BASE_URL}${path}`, options);
+async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {
+  const token = await getIdToken(isRetry);
+  const headers = { ...(options.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  if (response.status === 401 && !isRetry) {
+    return request<T>(path, options, true);
+  }
   if (!response.ok) {
+    if (response.status === 401) {
+      logout();
+    }
     const body = await response.json().catch(() => null);
     const message =
       body && typeof body.error === 'string'

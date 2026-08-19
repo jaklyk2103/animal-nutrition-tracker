@@ -10,6 +10,12 @@ import {
   localTimeString,
   combineLocalDateAndTime,
 } from '../src/api/client';
+import { getIdToken, logout } from '../src/auth/session';
+
+vi.mock('../src/auth/session', () => ({
+  getIdToken: vi.fn(async (forceRefresh?: boolean) => (forceRefresh ? 'refreshed-token' : 'initial-token')),
+  logout: vi.fn(),
+}));
 
 function mockFetchOnce(body: unknown, { status = 200 }: { status?: number } = {}) {
   global.fetch = vi.fn(async () => ({
@@ -103,7 +109,7 @@ describe('api client', () => {
       expect.stringMatching(/\/entries\/prepared$/),
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ type: 'FOOD', description: 'Dry food', nettoWeightGrams: 50 }),
       })
     );
@@ -151,5 +157,41 @@ describe('api client', () => {
     await expect(
       createEntry('consumed', { type: 'FOOD', description: 'x', nettoWeightGrams: 1 })
     ).rejects.toThrow('Request to /entries/consumed failed with status 500');
+  });
+});
+
+describe('api client authentication', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(getIdToken).mockClear();
+    vi.mocked(logout).mockClear();
+  });
+
+  it('attaches the Authorization header from getIdToken', async () => {
+    mockFetchOnce([]);
+    await getEntries();
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer initial-token' }) })
+    );
+  });
+
+  it('retries once with a forced refresh on a 401, then succeeds', async () => {
+    let call = 0;
+    global.fetch = vi.fn(async () => {
+      call += 1;
+      if (call === 1) return { ok: false, status: 401, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => [] };
+    }) as unknown as typeof fetch;
+
+    const result = await getEntries();
+    expect(result).toEqual([]);
+    expect(getIdToken).toHaveBeenCalledWith(true);
+  });
+
+  it('logs out when the retried request also gets a 401', async () => {
+    global.fetch = vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })) as unknown as typeof fetch;
+    await expect(getEntries()).rejects.toThrow();
+    expect(logout).toHaveBeenCalled();
   });
 });

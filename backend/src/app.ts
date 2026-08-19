@@ -17,6 +17,8 @@ import {
   toLocalDateString,
 } from './entries';
 import type { Store } from './store';
+import { createAuthMiddleware } from './auth/middleware';
+import type { TokenVerifier } from './auth/tokenVerifier';
 
 function parseTzOffsetMinutes(value: unknown): number {
   const parsed = Number(value);
@@ -25,13 +27,20 @@ function parseTzOffsetMinutes(value: unknown): number {
 
 export interface CreateAppOptions {
   store: Store;
+  tokenVerifier: TokenVerifier;
   now?: () => Date;
   idGenerator?: () => string;
 }
 
-export function createApp({ store, now = () => new Date(), idGenerator = uuidv4 }: CreateAppOptions): Express {
+export function createApp({
+  store,
+  tokenVerifier,
+  now = () => new Date(),
+  idGenerator = uuidv4,
+}: CreateAppOptions): Express {
   const app = express();
   app.use(express.json());
+  app.use(createAuthMiddleware(tokenVerifier));
 
   app.get('/entries', async (req: Request, res: Response, next: NextFunction) => {
     try {
