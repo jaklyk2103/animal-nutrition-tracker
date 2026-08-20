@@ -196,7 +196,7 @@ onMounted(refresh);
       {{ strings.dayFinish.finish }}
     </button>
 
-    <DaySummary :food="todayFood" :drink="todayDrink" :loading="summaryLoading" />
+    <DaySummary :food="todayFood" :drink="todayDrink" :loading="summaryLoading" :show-totals="true" />
 
     <EntryFormTabs
       :label-options-by-type="labelOptionsByType"

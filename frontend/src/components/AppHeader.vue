@@ -20,7 +20,7 @@ function onLogout(): void {
       <button
         data-testid="logout-button"
         type="button"
-        class="text-sm text-slate-500 hover:text-slate-700"
+        class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
         @click="onLogout"
       >
         {{ strings.auth.logout }}

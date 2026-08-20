@@ -24,6 +24,13 @@ export const pl: Strings = {
     food: 'Jedzenie',
     drink: 'Napój',
     noneLogged: 'Brak wpisów',
+    totals: 'Podsumowanie',
+    categories: {
+      mix: 'Mieszanka',
+      dry: 'Sucha karma',
+      wet: 'Mokra karma',
+      water: 'Woda',
+    },
   },
   dayFinish: {
     finish: 'Zakończ dzień',

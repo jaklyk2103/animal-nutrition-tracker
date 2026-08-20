@@ -28,7 +28,7 @@ services:
       PORT: 3001
       AUTH_MODE: local
       AUTH_LOCAL_SECRET: local-dev-jwt-secret
-      AUTH_LOCAL_USERS: jakub:devpass,asia:devpass
+      AUTH_LOCAL_USERS: jakub:devpass
     ports:
       - '3001:3001'
     volumes:

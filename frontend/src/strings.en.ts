@@ -22,6 +22,13 @@ export const en = {
     food: 'Food',
     drink: 'Drink',
     noneLogged: 'None logged',
+    totals: 'Totals',
+    categories: {
+      mix: 'Mix',
+      dry: 'Dry food',
+      wet: 'Wet food',
+      water: 'Water',
+    },
   },
   dayFinish: {
     finish: 'Finish day',

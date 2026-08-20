@@ -87,4 +87,65 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="day-summary-drink-skeleton"]').exists()).toBe(false);
   });
+
+  it('does not render the totals toggle when showTotals is not set', () => {
+    const wrapper = mount(DaySummary, {
+      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [] },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(false);
+  });
+
+  it('does not render the totals toggle when there are no entries', () => {
+    const wrapper = mount(DaySummary, {
+      props: { food: [], drink: [], showTotals: true },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(false);
+  });
+
+  it('keeps the totals section collapsed until the toggle is clicked', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [{ description: 'Sucha karma', grams: 50 }],
+        drink: [],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(true);
+  });
+
+  it('groups entries by keyword and sums their grams', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [
+          { description: 'Sucha karma A', grams: 30 },
+          { description: 'Dry snack', grams: 20 },
+          { description: 'Mokra karma', grams: 40 },
+          { description: 'Chicken treat', grams: 15 },
+        ],
+        drink: [
+          { description: 'Woda z kranu', grams: 100 },
+          { description: 'Bone broth', grams: 25 },
+        ],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    const foodTotals = wrapper.find('[data-testid="day-summary-totals-food"]').text();
+    expect(foodTotals).toContain('Dry food — 50g');
+    expect(foodTotals).toContain('Wet food — 40g');
+    expect(foodTotals).toContain('Chicken treat — 15g');
+    expect(foodTotals).not.toContain('Mix');
+    expect(foodTotals).not.toContain('Water');
+
+    const drinkTotals = wrapper.find('[data-testid="day-summary-totals-drink"]').text();
+    expect(drinkTotals).toContain('Water — 100g');
+    expect(drinkTotals).toContain('Bone broth — 25g');
+  });
 });

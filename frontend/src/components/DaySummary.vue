@@ -1,17 +1,32 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { strings } from '../strings';
 import type { LabelAmount } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
+import ChevronDownIcon from './icons/ChevronDownIcon.vue';
+import { computeConsumptionTotals } from '../consumptionTotals';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     food?: LabelAmount[];
     drink?: LabelAmount[];
     date?: string;
     loading?: boolean;
+    showTotals?: boolean;
   }>(),
-  { food: () => [], drink: () => [], loading: false }
+  { food: () => [], drink: () => [], loading: false, showTotals: false }
 );
+
+const totalsExpanded = ref(false);
+const foodTotals = computed(() => computeConsumptionTotals(props.food));
+const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
+const hasTotals = computed(
+  () => props.showTotals && !props.loading && (props.food.length > 0 || props.drink.length > 0)
+);
+
+function toggleTotals(): void {
+  totalsExpanded.value = !totalsExpanded.value;
+}
 </script>
 
 <template>
@@ -56,6 +71,37 @@ withDefaults(
             {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
           </p>
         </template>
+      </div>
+    </div>
+
+    <div v-if="hasTotals" class="mt-3 border-t border-slate-100 pt-2">
+      <button
+        type="button"
+        data-testid="day-summary-totals-toggle"
+        :aria-expanded="totalsExpanded"
+        class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
+        @click.stop.prevent="toggleTotals"
+      >
+        <span>{{ strings.summary.totals }}</span>
+        <ChevronDownIcon class="transition-transform duration-150" :class="totalsExpanded ? 'rotate-180' : ''" />
+      </button>
+      <div v-if="totalsExpanded" data-testid="day-summary-totals" class="mt-2 grid grid-cols-2 gap-4">
+        <div data-testid="day-summary-totals-food">
+          <p v-for="row in foodTotals.categoryTotals" :key="row.category" class="text-sm text-slate-700">
+            {{ strings.summary.categories[row.category] }} — {{ row.grams }}{{ strings.units.grams }}
+          </p>
+          <p v-for="item in foodTotals.other" :key="item.description" class="text-sm text-slate-700">
+            {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
+          </p>
+        </div>
+        <div data-testid="day-summary-totals-drink">
+          <p v-for="row in drinkTotals.categoryTotals" :key="row.category" class="text-sm text-slate-700">
+            {{ strings.summary.categories[row.category] }} — {{ row.grams }}{{ strings.units.grams }}
+          </p>
+          <p v-for="item in drinkTotals.other" :key="item.description" class="text-sm text-slate-700">
+            {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
+          </p>
+        </div>
       </div>
     </div>
   </component>
