@@ -79,7 +79,7 @@ function toggleTotals(): void {
         type="button"
         data-testid="day-summary-totals-toggle"
         :aria-expanded="totalsExpanded"
-        class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
+        class="flex w-full items-center justify-between text-xs font-medium uppercase tracking-wide text-slate-400"
         @click.stop.prevent="toggleTotals"
       >
         <span>{{ strings.summary.totals }}</span>

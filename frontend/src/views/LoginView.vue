@@ -23,13 +23,15 @@ async function onSubmit(): Promise<void> {
 <template>
   <div class="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
     <h1 class="mb-6 text-xl font-semibold text-slate-900">{{ strings.login.title }}</h1>
-    <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
+    <form class="flex flex-col gap-4" autocomplete="on" @submit.prevent="onSubmit">
       <label class="flex flex-col gap-1 text-sm text-slate-700">
         {{ strings.login.username }}
         <input
           v-model="username"
           data-testid="login-username"
           type="text"
+          name="username"
+          autocomplete="username"
           class="rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -39,6 +41,8 @@ async function onSubmit(): Promise<void> {
           v-model="password"
           data-testid="login-password"
           type="password"
+          name="password"
+          autocomplete="current-password"
           class="rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
