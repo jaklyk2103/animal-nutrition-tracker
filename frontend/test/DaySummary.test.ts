@@ -118,6 +118,22 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(true);
   });
 
+  it('collapses the totals section when clicking anywhere in the expanded body, not just the toggle', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [{ description: 'Sucha karma', grams: 50 }],
+        drink: [],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="day-summary-totals"]').trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(false);
+  });
+
   it('groups entries by keyword and sums their grams', async () => {
     const wrapper = mount(DaySummary, {
       props: {
