@@ -33,6 +33,7 @@ onMounted(async () => {
       :date="row.date"
       :food="row.food"
       :drink="row.drink"
+      :show-totals="true"
     />
   </div>
 </template>

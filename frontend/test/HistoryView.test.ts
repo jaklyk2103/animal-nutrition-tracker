@@ -33,4 +33,17 @@ describe('HistoryView', () => {
     expect(wrapper.findAll('[data-testid="day-summary"]')).toHaveLength(2);
     expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(false);
   });
+
+  it('shows a totals toggle with a nutrition summary on each day card', async () => {
+    vi.mocked(getSummary).mockResolvedValue([
+      { date: '2026-07-29', food: [{ description: 'Sucha karma', grams: 100 }], drink: [] },
+    ]);
+
+    const wrapper = mount(HistoryView, { global: { stubs: { RouterLink: RouterLinkStub } } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('35 kcal');
+  });
 });
