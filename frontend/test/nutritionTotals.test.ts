@@ -47,4 +47,16 @@ describe('computeNutritionSummary', () => {
   it('returns zero totals when there is nothing logged', () => {
     expect(computeNutritionSummary([], [])).toEqual({ calories: 0, fluidMl: 0 });
   });
+
+  it('sums multiple mix and dry entries with different index numbers and ratios, pinning the formula against the default factors', () => {
+    const result = computeNutritionSummary(
+      [
+        { description: 'Mieszanka 2 31/10/11', grams: 25 },
+        { description: 'Sucha', grams: 17 },
+        { description: 'Mieszanka 3 28/9/7', grams: 17 },
+      ],
+      []
+    );
+    expect(result).toEqual({ calories: 34, fluidMl: 29 });
+  });
 });
