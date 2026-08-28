@@ -21,7 +21,7 @@ export interface ConsumptionTotals {
   other: LabelAmount[];
 }
 
-function matchCategory(description: string): TotalsCategory | undefined {
+export function matchCategory(description: string): TotalsCategory | undefined {
   return CATEGORIES.find((category) => CATEGORY_PATTERNS[category].test(description));
 }
 

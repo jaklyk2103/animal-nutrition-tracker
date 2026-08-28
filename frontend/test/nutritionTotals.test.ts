@@ -1,0 +1,50 @@
+import { describe, it, expect } from 'vitest';
+import { computeNutritionSummary } from '../src/nutritionTotals';
+
+describe('computeNutritionSummary', () => {
+  it('calculates calories and fluids for dry food using the configured factors', () => {
+    const result = computeNutritionSummary([{ description: 'Sucha karma', grams: 100 }], []);
+    expect(result).toEqual({ calories: 35, fluidMl: 6 });
+  });
+
+  it('calculates calories and fluids for wet food using the configured factors', () => {
+    const result = computeNutritionSummary([{ description: 'Mokra karma', grams: 100 }], []);
+    expect(result).toEqual({ calories: 100, fluidMl: 75 });
+  });
+
+  it('splits a mix entry by its recipe ratio, scaled to the grams actually eaten', () => {
+    // Mieszanka 30/9/10 -> wet 30, water 9, dry 10 out of 49 total, scaled to 49g eaten.
+    const result = computeNutritionSummary([{ description: 'Mieszanka 30/9/10', grams: 49 }], []);
+    // wet 30g -> 30kcal, dry 10g -> 3.5kcal => 33.5 -> rounds to 34
+    // fluid: water 9g + wet 30g*0.75=22.5 + dry 10g*0.06=0.6 => 32.1 -> rounds to 32
+    expect(result).toEqual({ calories: 34, fluidMl: 32 });
+  });
+
+  it('ignores an index number before the ratio in a mix description', () => {
+    const withIndex = computeNutritionSummary([{ description: 'Mieszanka 1 30/9/10', grams: 49 }], []);
+    const withoutIndex = computeNutritionSummary([{ description: 'Mieszanka 30/9/10', grams: 49 }], []);
+    expect(withIndex).toEqual(withoutIndex);
+  });
+
+  it('skips a mix entry whose name does not contain a parseable ratio', () => {
+    const result = computeNutritionSummary([{ description: 'Mieszanka', grams: 49 }], []);
+    expect(result).toEqual({ calories: 0, fluidMl: 0 });
+  });
+
+  it('counts water and any drink as pure fluid with no calories', () => {
+    const result = computeNutritionSummary([], [
+      { description: 'Woda', grams: 100 },
+      { description: 'Bone broth', grams: 25 },
+    ]);
+    expect(result).toEqual({ calories: 0, fluidMl: 125 });
+  });
+
+  it('excludes unmatched food items from calories and fluids', () => {
+    const result = computeNutritionSummary([{ description: 'Chicken treat', grams: 15 }], []);
+    expect(result).toEqual({ calories: 0, fluidMl: 0 });
+  });
+
+  it('returns zero totals when there is nothing logged', () => {
+    expect(computeNutritionSummary([], [])).toEqual({ calories: 0, fluidMl: 0 });
+  });
+});

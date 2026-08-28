@@ -15,7 +15,7 @@ describe('strings.pl', () => {
   });
 
   it('every value is a non-empty, translated (non-English-identical) string, except values that are legitimately the same in both languages', () => {
-    const sameInBothLanguages = new Set(['units.grams']);
+    const sameInBothLanguages = new Set(['units.grams', 'units.kcal', 'units.ml']);
     for (const path of collectKeyPaths(en)) {
       const enValue = path.split('.').reduce((o: any, k) => o[k], en);
       const plValue = path.split('.').reduce((o: any, k) => o[k], pl);

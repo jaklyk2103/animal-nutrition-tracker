@@ -29,6 +29,8 @@ export const en = {
       wet: 'Wet food',
       water: 'Water',
     },
+    calories: 'Calories',
+    fluids: 'Fluids',
   },
   dayFinish: {
     finish: 'Finish day',
@@ -65,6 +67,8 @@ export const en = {
   },
   units: {
     grams: 'g',
+    kcal: 'kcal',
+    ml: 'ml',
   },
   a11y: {
     language: 'Language',

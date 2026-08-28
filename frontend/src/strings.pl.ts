@@ -31,6 +31,8 @@ export const pl: Strings = {
       wet: 'Mokra karma',
       water: 'Woda',
     },
+    calories: 'Kalorie',
+    fluids: 'Płyny',
   },
   dayFinish: {
     finish: 'Zakończ dzień',
@@ -67,6 +69,8 @@ export const pl: Strings = {
   },
   units: {
     grams: 'g',
+    kcal: 'kcal',
+    ml: 'ml',
   },
   a11y: {
     language: 'Język',

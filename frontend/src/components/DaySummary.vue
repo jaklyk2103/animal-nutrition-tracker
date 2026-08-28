@@ -5,6 +5,7 @@ import type { LabelAmount } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
 import ChevronDownIcon from './icons/ChevronDownIcon.vue';
 import { computeConsumptionTotals } from '../consumptionTotals';
+import { computeNutritionSummary } from '../nutritionTotals';
 
 const props = withDefaults(
   defineProps<{
@@ -20,6 +21,7 @@ const props = withDefaults(
 const totalsExpanded = ref(false);
 const foodTotals = computed(() => computeConsumptionTotals(props.food));
 const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
+const nutrition = computed(() => computeNutritionSummary(props.food, props.drink));
 const hasTotals = computed(
   () => props.showTotals && !props.loading && (props.food.length > 0 || props.drink.length > 0)
 );
@@ -102,6 +104,14 @@ function toggleTotals(): void {
             {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
           </p>
         </div>
+      </div>
+      <div
+        v-if="totalsExpanded"
+        data-testid="day-summary-nutrition"
+        class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-sm font-medium text-slate-700"
+      >
+        <span>{{ strings.summary.calories }}: {{ nutrition.calories }} {{ strings.units.kcal }}</span>
+        <span>{{ strings.summary.fluids }}: {{ nutrition.fluidMl }} {{ strings.units.ml }}</span>
       </div>
     </div>
   </component>

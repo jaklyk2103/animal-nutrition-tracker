@@ -148,4 +148,20 @@ describe('DaySummary', () => {
     expect(drinkTotals).toContain('Water — 100g');
     expect(drinkTotals).toContain('Bone broth — 25g');
   });
+
+  it('shows a calories and fluids summary at the bottom of the expanded totals', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [{ description: 'Sucha karma', grams: 100 }],
+        drink: [{ description: 'Woda', grams: 50 }],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
+    expect(nutrition).toContain('Calories: 35 kcal');
+    expect(nutrition).toContain('Fluids: 56 ml');
+  });
 });
