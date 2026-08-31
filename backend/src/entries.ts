@@ -248,7 +248,7 @@ function entryDay(entry: Entry, tzOffsetMinutes: number): string {
 
 export function entriesForDate(data: Data, dateStr: string, tzOffsetMinutes: number = 0): EntryWithRole[] {
   const merged = allEntries(data).filter((e) => entryDay(e, tzOffsetMinutes) === dateStr);
-  merged.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  merged.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   return merged;
 }
 

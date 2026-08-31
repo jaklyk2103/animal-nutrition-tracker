@@ -495,9 +495,9 @@ describe('entriesForDate', () => {
     ));
 
     const result = entriesForDate(data, '2026-07-27');
-    expect(result.map((e) => e.id)).toEqual(['a', 'b']);
-    expect(result[0].role).toBe('prepared');
-    expect(result[1].role).toBe('consumed');
+    expect(result.map((e) => e.id)).toEqual(['b', 'a']);
+    expect(result[0].role).toBe('consumed');
+    expect(result[1].role).toBe('prepared');
   });
 
   it('buckets entries by local date using tzOffsetMinutes, not the raw UTC date', () => {
