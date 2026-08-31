@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue';
-import type { AuthBackend, AuthTokens } from './types';
+import { AuthRejectedError, type AuthBackend, type AuthTokens } from './types';
 import { cognitoAuth } from './cognitoAuth';
 import { localAuth } from './localAuth';
 
@@ -49,8 +49,10 @@ export async function getIdToken(forceRefresh = false): Promise<string | null> {
     const refreshed = await backend.refresh(current.refreshToken);
     saveTokens(refreshed);
     return refreshed.idToken;
-  } catch {
-    saveTokens(null);
+  } catch (err) {
+    if (err instanceof AuthRejectedError) {
+      saveTokens(null);
+    }
     return null;
   }
 }

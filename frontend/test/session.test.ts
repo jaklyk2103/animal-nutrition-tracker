@@ -10,7 +10,8 @@ vi.mock('../src/auth/cognitoAuth', () => ({ cognitoAuth: backend }));
 
 async function freshSession() {
   vi.resetModules();
-  return import('../src/auth/session');
+  const [session, types] = await Promise.all([import('../src/auth/session'), import('../src/auth/types')]);
+  return { ...session, AuthRejectedError: types.AuthRejectedError };
 }
 
 describe('session', () => {
@@ -62,13 +63,23 @@ describe('session', () => {
     expect(await getIdToken()).toBe('id-2');
   });
 
-  it('getIdToken(true) forces a refresh even when not near expiry, and logs out on failure', async () => {
+  it('getIdToken(true) forces a refresh even when not near expiry, and logs out when the refresh token is rejected', async () => {
     backend.login.mockResolvedValue({ idToken: 'id-1', refreshToken: 'refresh-1', expiresAt: Date.now() + 3600_000 });
-    backend.refresh.mockRejectedValue(new Error('refresh token revoked'));
-    const { login, getIdToken, isAuthenticated } = await freshSession();
+    const { login, getIdToken, isAuthenticated, AuthRejectedError } = await freshSession();
+    backend.refresh.mockRejectedValue(new AuthRejectedError('refresh token revoked'));
     await login('jakub', 'devpass');
     expect(await getIdToken(true)).toBeNull();
     expect(isAuthenticated.value).toBe(false);
+  });
+
+  it('getIdToken keeps the session when a refresh fails for a transient reason (e.g. offline)', async () => {
+    backend.login.mockResolvedValue({ idToken: 'id-1', refreshToken: 'refresh-1', expiresAt: Date.now() + 1000 });
+    backend.refresh.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { login, getIdToken, isAuthenticated } = await freshSession();
+    await login('jakub', 'devpass');
+    expect(await getIdToken()).toBeNull();
+    expect(isAuthenticated.value).toBe(true);
+    expect(localStorage.getItem('animal-nutrition-tracker:auth')).toContain('id-1');
   });
 
   it('returns null from getIdToken when never logged in', async () => {

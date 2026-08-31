@@ -1,4 +1,4 @@
-import type { AuthBackend, AuthTokens } from './types';
+import { AuthRejectedError, type AuthBackend, type AuthTokens } from './types';
 
 const region = import.meta.env.VITE_COGNITO_REGION ?? 'eu-central-1';
 const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID ?? '';
@@ -21,7 +21,11 @@ async function initiateAuth(authFlow: string, authParameters: Record<string, str
   });
   const body = await response.json();
   if (!response.ok) {
-    throw new Error(body?.message ?? 'Cognito authentication failed');
+    const message = body?.message ?? 'Cognito authentication failed';
+    if (response.status === 400) {
+      throw new AuthRejectedError(message);
+    }
+    throw new Error(message);
   }
   return body.AuthenticationResult as AuthenticationResult;
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cognitoAuth } from '../src/auth/cognitoAuth';
+import { AuthRejectedError } from '../src/auth/types';
 
 function mockFetchOnce(body: unknown, { status = 200 }: { status?: number } = {}) {
   global.fetch = vi.fn(async () => ({
@@ -35,6 +36,23 @@ describe('cognitoAuth', () => {
   it('login throws when Cognito returns an error response', async () => {
     mockFetchOnce({ __type: 'NotAuthorizedException', message: 'Incorrect username or password.' }, { status: 400 });
     await expect(cognitoAuth.login('jakub@example.com', 'wrong')).rejects.toThrow();
+  });
+
+  it('refresh throws an AuthRejectedError when Cognito rejects the refresh token', async () => {
+    mockFetchOnce({ __type: 'NotAuthorizedException', message: 'Refresh Token has expired' }, { status: 400 });
+    await expect(cognitoAuth.refresh('stale-refresh')).rejects.toThrow(AuthRejectedError);
+  });
+
+  it('refresh throws a plain error (not AuthRejectedError) on a transient service failure', async () => {
+    mockFetchOnce({ message: 'Internal error' }, { status: 500 });
+    await expect(cognitoAuth.refresh('refresh-1')).rejects.not.toThrow(AuthRejectedError);
+  });
+
+  it('refresh propagates network failures without wrapping them', async () => {
+    global.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    await expect(cognitoAuth.refresh('refresh-1')).rejects.toThrow('Failed to fetch');
   });
 
   it('refresh calls InitiateAuth with REFRESH_TOKEN_AUTH and reuses the given refresh token', async () => {

@@ -1,4 +1,4 @@
-import type { AuthBackend, AuthTokens } from './types';
+import { AuthRejectedError, type AuthBackend, type AuthTokens } from './types';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 const ID_TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -10,7 +10,11 @@ async function post(path: string, body: unknown): Promise<{ idToken: string; ref
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(`Request to ${path} failed with status ${response.status}`);
+    const message = `Request to ${path} failed with status ${response.status}`;
+    if (response.status === 401) {
+      throw new AuthRejectedError(message);
+    }
+    throw new Error(message);
   }
   return response.json();
 }
