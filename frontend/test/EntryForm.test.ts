@@ -144,4 +144,26 @@ describe('EntryForm', () => {
     await wrapper.find('form').trigger('submit');
     expect(wrapper.emitted('submit')).toBeUndefined();
   });
+
+  it('shows no status indicator by default', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
+    expect(wrapper.find('[data-testid="submit-status"]').exists()).toBe(false);
+  });
+
+  it('shows a spinner when status is pending', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'pending' } });
+    expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(true);
+  });
+
+  it('shows a green check icon when status is success', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'success' } });
+    expect(wrapper.find('[data-testid="status-success"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="status-success"]').classes()).toContain('text-green-600');
+  });
+
+  it('shows a red cross icon when status is error', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'error' } });
+    expect(wrapper.find('[data-testid="status-error"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="status-error"]').classes()).toContain('text-red-600');
+  });
 });

@@ -2,16 +2,22 @@
 import { ref, computed, watch } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime, type EntryType } from '../api/client';
+import CheckIcon from './icons/CheckIcon.vue';
+import XMarkIcon from './icons/XMarkIcon.vue';
+
+export type SubmitStatus = 'idle' | 'pending' | 'success' | 'error';
 
 const props = withDefaults(
   defineProps<{
     role: 'prepared' | 'consumed';
     labelOptionsByType?: Record<EntryType, string[]>;
     contextHintByType?: Record<EntryType, string>;
+    status?: SubmitStatus;
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
+    status: 'idle',
   }
 );
 
@@ -63,7 +69,12 @@ function handleSubmit() {
 
 <template>
   <form class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="handleSubmit">
-    <h3 class="mb-3 text-sm font-semibold text-slate-900">{{ heading }}</h3>
+    <div class="mb-3 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-slate-900">{{ heading }}</h3>
+      <span v-if="status === 'pending'" data-testid="status-spinner" class="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600"></span>
+      <CheckIcon v-else-if="status === 'success'" data-testid="status-success" class="text-green-600" />
+      <XMarkIcon v-else-if="status === 'error'" data-testid="status-error" class="text-red-600" />
+    </div>
 
     <label class="mb-3 block text-xs text-slate-600">
       {{ strings.form.type }}

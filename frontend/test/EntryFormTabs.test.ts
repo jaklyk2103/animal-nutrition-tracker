@@ -80,6 +80,15 @@ describe('EntryFormTabs', () => {
     );
   });
 
+  it('forwards preparedStatus and consumedStatus to their respective forms', () => {
+    const wrapper = mount(EntryFormTabs, {
+      props: { preparedStatus: 'success', consumedStatus: 'error' },
+    });
+
+    expect(wrapper.find('[data-testid="prepared-panel"] [data-testid="status-success"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="consumed-panel"] [data-testid="status-error"]').exists()).toBe(true);
+  });
+
   it('re-renders tab labels in Polish after switching language', async () => {
     const wrapper = mount(EntryFormTabs);
 

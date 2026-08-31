@@ -25,6 +25,9 @@ import {
 } from '../dayFinish';
 import CheckIcon from '../components/icons/CheckIcon.vue';
 import XMarkIcon from '../components/icons/XMarkIcon.vue';
+import type { SubmitStatus } from '../components/EntryForm.vue';
+
+const STATUS_RESET_DELAY_MS = 2500;
 
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
@@ -89,6 +92,20 @@ async function refresh() {
   }
 }
 
+const preparedStatus = ref<SubmitStatus>('idle');
+const consumedStatus = ref<SubmitStatus>('idle');
+const submitStatusByRole: Record<Role, typeof preparedStatus> = {
+  prepared: preparedStatus,
+  consumed: consumedStatus,
+};
+
+function settleSubmitStatus(role: Role, status: SubmitStatus) {
+  submitStatusByRole[role].value = status;
+  setTimeout(() => {
+    submitStatusByRole[role].value = 'idle';
+  }, STATUS_RESET_DELAY_MS);
+}
+
 async function submit(
   role: Role,
   payload: {
@@ -99,12 +116,15 @@ async function submit(
     grossWeightGrams?: number;
   }
 ) {
+  submitStatusByRole[role].value = 'pending';
   try {
     error.value = '';
     await createEntry(role, { ...payload, day: effectiveDate.value });
     await refresh();
+    settleSubmitStatus(role, 'success');
   } catch (err) {
     error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
+    settleSubmitStatus(role, 'error');
   }
 }
 
@@ -201,6 +221,8 @@ onMounted(refresh);
     <EntryFormTabs
       :label-options-by-type="labelOptionsByType"
       :context-hint-by-type="contextHintByType"
+      :prepared-status="preparedStatus"
+      :consumed-status="consumedStatus"
       @submit="(role, payload) => submit(role, payload)"
     />
 

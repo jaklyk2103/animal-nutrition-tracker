@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { strings } from '../strings';
-import EntryForm from './EntryForm.vue';
+import EntryForm, { type SubmitStatus } from './EntryForm.vue';
 import type { EntryType, Role } from '../api/client';
 
 withDefaults(
   defineProps<{
     labelOptionsByType?: Record<EntryType, string[]>;
     contextHintByType?: Record<EntryType, string>;
+    preparedStatus?: SubmitStatus;
+    consumedStatus?: SubmitStatus;
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
+    preparedStatus: 'idle',
+    consumedStatus: 'idle',
   }
 );
 
@@ -55,13 +59,14 @@ const tabs = computed<Array<{ role: Role; label: string }>>(() => [
     </div>
 
     <div v-show="activeRole === 'prepared'" data-testid="prepared-panel">
-      <EntryForm role="prepared" @submit="(payload) => emit('submit', 'prepared', payload)" />
+      <EntryForm role="prepared" :status="preparedStatus" @submit="(payload) => emit('submit', 'prepared', payload)" />
     </div>
     <div v-show="activeRole === 'consumed'" data-testid="consumed-panel">
       <EntryForm
         role="consumed"
         :label-options-by-type="labelOptionsByType"
         :context-hint-by-type="contextHintByType"
+        :status="consumedStatus"
         @submit="(payload) => emit('submit', 'consumed', payload)"
       />
     </div>

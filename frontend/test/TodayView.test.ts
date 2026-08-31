@@ -238,6 +238,72 @@ describe('TodayView', () => {
     expect(wrapper.find('[data-testid="finish-day-button"]').exists()).toBe(true);
   });
 
+  it('shows a pending status on the prepared form while the entry is being saved, then success', async () => {
+    const wrapper = await mountLoadedTodayView();
+    const createEntryDeferred = createDeferred<Entry>();
+    vi.mocked(createEntry).mockReturnValue(createEntryDeferred.promise);
+
+    const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
+    await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
+    await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
+    await preparedPanel.find('[data-testid="time-input"]').setValue('20:00');
+    await preparedPanel.find('form').trigger('submit.prevent');
+    await nextTick();
+
+    expect(preparedPanel.find('[data-testid="status-spinner"]').exists()).toBe(true);
+
+    createEntryDeferred.resolve({
+      id: '1',
+      type: 'FOOD',
+      description: 'Dry food',
+      timestamp: new Date().toISOString(),
+      role: 'prepared',
+      nettoWeightGrams: 50,
+    });
+    await flushPromises();
+
+    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(true);
+    expect(preparedPanel.find('[data-testid="status-spinner"]').exists()).toBe(false);
+  });
+
+  it('shows an error status on the consumed form when saving the entry fails', async () => {
+    vi.mocked(getEntries).mockResolvedValue([]);
+    vi.mocked(getSummary).mockResolvedValue([]);
+    vi.mocked(getLabels).mockImplementation((type) =>
+      Promise.resolve(type === 'FOOD' ? ['Dry food'] : [])
+    );
+    const wrapper = mount(TodayView, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await flushPromises();
+    vi.mocked(createEntry).mockRejectedValue(new Error('boom'));
+
+    const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
+    await tabs[1].trigger('click');
+    const consumedPanel = wrapper.find('[data-testid="consumed-panel"]');
+    await consumedPanel.find('[data-testid="description-input"]').setValue('Dry food');
+    await consumedPanel.find('[data-testid="amount-input"]').setValue('50');
+    await consumedPanel.find('[data-testid="time-input"]').setValue('20:00');
+    await consumedPanel.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(consumedPanel.find('[data-testid="status-error"]').exists()).toBe(true);
+  });
+
+  it('clears the status back to idle a couple seconds after it settles', async () => {
+    vi.useFakeTimers();
+    const wrapper = await mountLoadedTodayView();
+    await submitPreparedEntry(wrapper);
+
+    const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
+    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('links from the banner to the finished day detail page', async () => {
     const wrapper = await mountLoadedTodayView();
     await finishDayViaConfirmation(wrapper);
