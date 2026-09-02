@@ -38,9 +38,26 @@ export class SiteStack extends Stack {
       ],
     });
 
-    new s3deploy.BucketDeployment(this, 'SiteDeployment', {
-      sources: [s3deploy.Source.asset(path.join(__dirname, '..', '..', 'frontend', 'dist'))],
+    const siteDist = path.join(__dirname, '..', '..', 'frontend', 'dist');
+
+    // Hashed build assets can be cached by the browser/CDN indefinitely.
+    new s3deploy.BucketDeployment(this, 'HashedAssetsDeployment', {
+      sources: [s3deploy.Source.asset(siteDist)],
       destinationBucket: siteBucket,
+      include: ['assets/*'],
+      exclude: ['*'],
+      prune: false,
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
+    });
+
+    // index.html/sw.js/manifest must always be revalidated, or phones keep
+    // serving a stale app shell/service worker until force-quit.
+    new s3deploy.BucketDeployment(this, 'SiteDeployment', {
+      sources: [s3deploy.Source.asset(siteDist)],
+      destinationBucket: siteBucket,
+      exclude: ['assets/*'],
+      prune: false,
+      cacheControl: [s3deploy.CacheControl.fromString('no-cache')],
       distribution,
       distributionPaths: ['/*'],
     });
