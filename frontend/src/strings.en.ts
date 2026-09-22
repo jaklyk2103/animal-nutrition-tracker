@@ -34,6 +34,7 @@ export const en = {
     },
     calories: 'Calories',
     fluids: 'Fluids',
+    snacks: 'Snacks',
   },
   dayFinish: {
     finish: 'Finish day',

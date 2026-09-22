@@ -36,6 +36,7 @@ export const pl: Strings = {
     },
     calories: 'Kalorie',
     fluids: 'Płyny',
+    snacks: 'Przysmaki',
   },
   dayFinish: {
     finish: 'Zakończ dzień',

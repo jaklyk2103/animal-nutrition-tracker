@@ -6,6 +6,7 @@ import SkeletonBlock from './SkeletonBlock.vue';
 import ChevronDownIcon from './icons/ChevronDownIcon.vue';
 import { computeConsumptionTotals } from '../consumptionTotals';
 import { computeNutritionSummary } from '../nutritionTotals';
+import { kcalPerPieceFor } from '../snackCatalog';
 
 const props = withDefaults(
   defineProps<{
@@ -23,6 +24,9 @@ const totalsExpanded = ref(false);
 const foodTotals = computed(() => computeConsumptionTotals(props.food));
 const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
 const nutrition = computed(() => computeNutritionSummary(props.food, props.drink, props.snacks));
+const snackKcal = computed(() =>
+  Math.round(props.snacks.reduce((sum, s) => sum + kcalPerPieceFor(s.description) * s.pieceCount, 0))
+);
 const hasTotals = computed(
   () =>
     props.showTotals &&
@@ -100,6 +104,9 @@ function toggleTotals(): void {
           </p>
           <p v-for="item in foodTotals.other" :key="item.description" class="text-sm text-slate-700">
             {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
+          </p>
+          <p v-if="snacks.length > 0" class="text-sm text-slate-700">
+            {{ strings.summary.snacks }} — {{ snackKcal }}{{ strings.units.kcal }}
           </p>
         </div>
         <div data-testid="day-summary-totals-drink">

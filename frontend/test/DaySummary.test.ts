@@ -189,7 +189,7 @@ describe('DaySummary', () => {
     expect(nutrition).toContain('Fluids: 56 ml');
   });
 
-  it('folds snack kcal into the calories total without a separate snack section', async () => {
+  it('folds snack kcal into the calories total', async () => {
     const wrapper = mount(DaySummary, {
       props: {
         food: [{ description: 'Sucha karma', grams: 100 }],
@@ -203,5 +203,38 @@ describe('DaySummary', () => {
 
     const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
     expect(nutrition).toContain('Calories: 47 kcal');
+  });
+
+  it('shows a Snacks — Xkcal row in the food totals when snacks are logged', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [],
+        drink: [],
+        snacks: [
+          { description: 'wątrobka', pieceCount: 1 },
+          { description: 'dentabite', pieceCount: 3 },
+        ],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    const foodTotals = wrapper.find('[data-testid="day-summary-totals-food"]').text();
+    expect(foodTotals).toContain('Snacks — 12kcal');
+  });
+
+  it('does not show a snacks row in the food totals when no snacks are logged', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [{ description: 'Sucha karma', grams: 100 }],
+        drink: [],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="day-summary-totals-food"]').text()).not.toContain('Snacks');
   });
 });
