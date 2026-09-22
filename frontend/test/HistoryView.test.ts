@@ -46,4 +46,16 @@ describe('HistoryView', () => {
     await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
     expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('35 kcal');
   });
+
+  it('folds snack kcal from the summary into each day card total', async () => {
+    vi.mocked(getSummary).mockResolvedValue([
+      { date: '2026-07-29', food: [], drink: [], snacks: [{ description: 'wątrobka', pieceCount: 2 }] },
+    ]);
+
+    const wrapper = mount(HistoryView, { global: { stubs: { RouterLink: RouterLinkStub } } });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('12 kcal');
+  });
 });
