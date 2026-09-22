@@ -1,6 +1,7 @@
-import type { LabelAmount } from './api/client';
+import type { LabelAmount, SnackAmount } from './api/client';
 import { matchCategory } from './consumptionTotals';
 import { KCAL_PER_100G_DRY, KCAL_PER_100G_WET, WATER_PERCENT_DRY, WATER_PERCENT_WET } from './nutritionConfig';
+import { kcalPerPieceFor } from './snackCatalog';
 
 export interface NutritionSummary {
   calories: number;
@@ -88,8 +89,20 @@ function drinkItemContribution(item: LabelAmount): Contribution {
   }
 }
 
-export function computeNutritionSummary(food: LabelAmount[], drink: LabelAmount[]): NutritionSummary {
-  const contributions = [...food.map(foodItemContribution), ...drink.map(drinkItemContribution)];
+function snackItemContribution(item: SnackAmount): Contribution {
+  return { calories: kcalPerPieceFor(item.description) * item.pieceCount, fluidMl: 0 };
+}
+
+export function computeNutritionSummary(
+  food: LabelAmount[],
+  drink: LabelAmount[],
+  snacks: SnackAmount[] = []
+): NutritionSummary {
+  const contributions = [
+    ...food.map(foodItemContribution),
+    ...drink.map(drinkItemContribution),
+    ...snacks.map(snackItemContribution),
+  ];
   const { calories, fluidMl } = sumContributions(contributions);
   return { calories: Math.round(calories), fluidMl: Math.round(fluidMl) };
 }

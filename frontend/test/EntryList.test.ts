@@ -218,4 +218,54 @@ describe('EntryList', () => {
     expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(0);
     expect(wrapper.findAll('[data-testid="entry-row"]')).toHaveLength(2);
   });
+
+  describe('snack entries', () => {
+    const snackEntries = [
+      {
+        id: '3',
+        timestamp: '2026-07-27T11:00:00.000Z',
+        role: 'consumed',
+        type: 'SNACK',
+        description: 'wątrobka',
+        pieceCount: 1.5,
+      },
+    ];
+
+    it('shows the piece count instead of grams, and the Snack type label', () => {
+      const wrapper = mount(EntryList, { props: { entries: snackEntries } });
+      const row = wrapper.find('[data-testid="entry-row"]');
+      expect(row.text()).toContain('Snack');
+      expect(row.text()).toContain('wątrobka');
+      expect(row.text()).toContain('1.5');
+      expect(row.text()).not.toMatch(/1\.5g/);
+    });
+
+    it('pre-fills the edit field with the piece count', async () => {
+      const wrapper = mount(EntryList, { props: { entries: snackEntries } });
+      await wrapper.find('[data-testid="edit-button"]').trigger('click');
+      expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('1.5');
+    });
+
+    it('emits edit with the updated pieceCount', async () => {
+      const wrapper = mount(EntryList, { props: { entries: snackEntries } });
+      await wrapper.find('[data-testid="edit-button"]').trigger('click');
+      await wrapper.find('[data-testid="edit-amount-input"]').setValue('2');
+      await wrapper.find('[data-testid="edit-time-input"]').setValue('12:00');
+      await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
+
+      const expectedTimestamp = new Date(snackEntries[0].timestamp);
+      expectedTimestamp.setHours(12, 0, 0, 0);
+
+      expect(wrapper.emitted('edit')?.[0]).toEqual([
+        {
+          id: '3',
+          role: 'consumed',
+          type: 'SNACK',
+          description: 'wątrobka',
+          timestamp: expectedTimestamp.toISOString(),
+          pieceCount: 2,
+        },
+      ]);
+    });
+  });
 });

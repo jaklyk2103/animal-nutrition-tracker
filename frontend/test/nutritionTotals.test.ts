@@ -59,4 +59,28 @@ describe('computeNutritionSummary', () => {
     );
     expect(result).toEqual({ calories: 34, fluidMl: 29 });
   });
+
+  it('folds snack kcal into the calorie total without affecting fluids', () => {
+    const result = computeNutritionSummary([], [], [{ description: 'wątrobka', pieceCount: 2 }]);
+    expect(result).toEqual({ calories: 12, fluidMl: 0 });
+  });
+
+  it('supports a fractional piece count for snacks', () => {
+    const result = computeNutritionSummary([], [], [{ description: 'dentabite', pieceCount: 0.5 }]);
+    expect(result).toEqual({ calories: 1, fluidMl: 0 });
+  });
+
+  it('adds snack calories on top of food and drink calories', () => {
+    const result = computeNutritionSummary(
+      [{ description: 'Sucha karma', grams: 100 }],
+      [],
+      [{ description: 'perliczka', pieceCount: 1 }]
+    );
+    expect(result).toEqual({ calories: 39, fluidMl: 6 });
+  });
+
+  it('defaults snacks to an empty list', () => {
+    const result = computeNutritionSummary([], []);
+    expect(result).toEqual({ calories: 0, fluidMl: 0 });
+  });
 });

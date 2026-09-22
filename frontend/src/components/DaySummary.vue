@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { strings } from '../strings';
-import type { LabelAmount } from '../api/client';
+import type { LabelAmount, SnackAmount } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
 import ChevronDownIcon from './icons/ChevronDownIcon.vue';
 import { computeConsumptionTotals } from '../consumptionTotals';
@@ -11,19 +11,23 @@ const props = withDefaults(
   defineProps<{
     food?: LabelAmount[];
     drink?: LabelAmount[];
+    snacks?: SnackAmount[];
     date?: string;
     loading?: boolean;
     showTotals?: boolean;
   }>(),
-  { food: () => [], drink: () => [], loading: false, showTotals: false }
+  { food: () => [], drink: () => [], snacks: () => [], loading: false, showTotals: false }
 );
 
 const totalsExpanded = ref(false);
 const foodTotals = computed(() => computeConsumptionTotals(props.food));
 const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
-const nutrition = computed(() => computeNutritionSummary(props.food, props.drink));
+const nutrition = computed(() => computeNutritionSummary(props.food, props.drink, props.snacks));
 const hasTotals = computed(
-  () => props.showTotals && !props.loading && (props.food.length > 0 || props.drink.length > 0)
+  () =>
+    props.showTotals &&
+    !props.loading &&
+    (props.food.length > 0 || props.drink.length > 0 || props.snacks.length > 0)
 );
 
 function toggleTotals(): void {

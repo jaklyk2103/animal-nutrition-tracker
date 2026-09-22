@@ -104,6 +104,14 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(false);
   });
 
+  it('renders the totals toggle when only snacks are logged', () => {
+    const wrapper = mount(DaySummary, {
+      props: { food: [], drink: [], snacks: [{ description: 'wątrobka', pieceCount: 1 }], showTotals: true },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(true);
+  });
+
   it('keeps the totals section collapsed until the toggle is clicked', async () => {
     const wrapper = mount(DaySummary, {
       props: {
@@ -179,5 +187,21 @@ describe('DaySummary', () => {
     const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
     expect(nutrition).toContain('Calories: 35 kcal');
     expect(nutrition).toContain('Fluids: 56 ml');
+  });
+
+  it('folds snack kcal into the calories total without a separate snack section', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [{ description: 'Sucha karma', grams: 100 }],
+        drink: [],
+        snacks: [{ description: 'wątrobka', pieceCount: 2 }],
+        showTotals: true,
+      },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
+    expect(nutrition).toContain('Calories: 47 kcal');
   });
 });

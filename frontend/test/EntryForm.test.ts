@@ -166,4 +166,80 @@ describe('EntryForm', () => {
     expect(wrapper.find('[data-testid="status-error"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="status-error"]').classes()).toContain('text-red-600');
   });
+
+  it('does not offer the snack type when role=prepared', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
+    const options = wrapper
+      .findAll('[data-testid="type-select"] option')
+      .map((o) => (o.element as HTMLOptionElement).value);
+    expect(options).not.toContain('SNACK');
+  });
+
+  it('offers the snack type when role=consumed', () => {
+    const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+    const options = wrapper
+      .findAll('[data-testid="type-select"] option')
+      .map((o) => (o.element as HTMLOptionElement).value);
+    expect(options).toContain('SNACK');
+  });
+
+  describe('snack mode', () => {
+    it('hides the gross checkbox and weight input, showing a snack select and piece-count input instead', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+
+      expect(wrapper.find('[data-testid="gross-checkbox"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="description-input"]').element.tagName).toBe('SELECT');
+      expect(wrapper.find('[data-testid="piece-count-input"]').exists()).toBe(true);
+    });
+
+    it('populates the description select from the hardcoded snack catalog', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+
+      const options = wrapper.findAll('[data-testid="description-input"] option').map((o) => o.text());
+      expect(options).toEqual(expect.arrayContaining(['wątrobka', 'perliczka', 'dentabite']));
+    });
+
+    it('shows a live-computed kcal preview based on the selected snack and piece count', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+      await wrapper.find('[data-testid="description-input"]').setValue('wątrobka');
+      await wrapper.find('[data-testid="piece-count-input"]').setValue('2');
+
+      expect(wrapper.find('[data-testid="kcal-preview"]').text()).toContain('12');
+    });
+
+    it('emits a pieceCount payload, supporting fractional values, with no weight fields', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+      await wrapper.find('[data-testid="description-input"]').setValue('dentabite');
+      await wrapper.find('[data-testid="piece-count-input"]').setValue('0.5');
+      await wrapper.find('form').trigger('submit');
+
+      expect(wrapper.emitted('submit')).toEqual([
+        [{ type: 'SNACK', description: 'dentabite', timestamp: FAKE_NOW.toISOString(), pieceCount: 0.5 }],
+      ]);
+    });
+
+    it('does not emit when a snack entry has no pieceCount', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+      await wrapper.find('[data-testid="description-input"]').setValue('dentabite');
+      await wrapper.find('form').trigger('submit');
+
+      expect(wrapper.emitted('submit')).toBeUndefined();
+    });
+
+    it('shows the gross checkbox and weight input again after switching back to Food', async () => {
+      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
+      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
+      await wrapper.find('[data-testid="type-select"]').setValue('FOOD');
+
+      expect(wrapper.find('[data-testid="gross-checkbox"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="piece-count-input"]').exists()).toBe(false);
+    });
+  });
 });

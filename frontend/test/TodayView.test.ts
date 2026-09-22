@@ -85,7 +85,7 @@ describe('TodayView', () => {
     expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(3);
 
     summaryDeferred.resolve([
-      { date: localDateString(), food: [{ description: 'Dry food', grams: 35 }], drink: [] },
+      { date: localDateString(), food: [{ description: 'Dry food', grams: 35 }], drink: [], snacks: [] },
     ]);
     await flushPromises();
 
@@ -200,8 +200,8 @@ describe('TodayView', () => {
     const tomorrow = nextLocalDateString(localDateString());
     vi.mocked(getEntries).mockResolvedValue([]);
     vi.mocked(getSummary).mockResolvedValue([
-      { date: localDateString(), food: [{ description: 'Dry food', grams: 35 }], drink: [] },
-      { date: tomorrow, food: [{ description: 'Wet food', grams: 70 }], drink: [] },
+      { date: localDateString(), food: [{ description: 'Dry food', grams: 35 }], drink: [], snacks: [] },
+      { date: tomorrow, food: [{ description: 'Wet food', grams: 70 }], drink: [], snacks: [] },
     ]);
     vi.mocked(getLabels).mockResolvedValue([]);
     const wrapper = mount(TodayView, {
@@ -264,6 +264,59 @@ describe('TodayView', () => {
 
     expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(true);
     expect(preparedPanel.find('[data-testid="status-spinner"]').exists()).toBe(false);
+  });
+
+  it('folds snack calories from the summary into the day totals', async () => {
+    vi.mocked(getEntries).mockResolvedValue([]);
+    vi.mocked(getSummary).mockResolvedValue([
+      {
+        date: localDateString(),
+        food: [],
+        drink: [],
+        snacks: [{ description: 'wątrobka', pieceCount: 2 }],
+      },
+    ]);
+    vi.mocked(getLabels).mockResolvedValue([]);
+    const wrapper = mount(TodayView, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('Calories: 12 kcal');
+  });
+
+  it('submits a consumed snack entry with a pieceCount payload', async () => {
+    vi.mocked(getEntries).mockResolvedValue([]);
+    vi.mocked(getSummary).mockResolvedValue([]);
+    vi.mocked(getLabels).mockResolvedValue([]);
+    vi.mocked(createEntry).mockResolvedValue({
+      id: '1',
+      type: 'SNACK',
+      description: 'wątrobka',
+      timestamp: new Date().toISOString(),
+      role: 'consumed',
+      pieceCount: 1,
+    });
+    const wrapper = mount(TodayView, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    });
+    await flushPromises();
+
+    const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
+    await tabs[1].trigger('click');
+    const consumedPanel = wrapper.find('[data-testid="consumed-panel"]');
+    await consumedPanel.find('[data-testid="type-select"]').setValue('SNACK');
+    await consumedPanel.find('[data-testid="description-input"]').setValue('wątrobka');
+    await consumedPanel.find('[data-testid="piece-count-input"]').setValue('1');
+    await consumedPanel.find('[data-testid="time-input"]').setValue('20:00');
+    await consumedPanel.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(createEntry).toHaveBeenCalledWith(
+      'consumed',
+      expect.objectContaining({ type: 'SNACK', description: 'wątrobka', pieceCount: 1 })
+    );
   });
 
   it('shows an error status on the consumed form when saving the entry fails', async () => {

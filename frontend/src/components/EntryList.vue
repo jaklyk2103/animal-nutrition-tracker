@@ -16,6 +16,7 @@ export interface ListEntry {
   description: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
+  pieceCount?: number;
 }
 
 export interface EditSubmission {
@@ -26,6 +27,7 @@ export interface EditSubmission {
   timestamp: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
+  pieceCount?: number;
 }
 
 withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean }>(), { loading: false });
@@ -46,6 +48,7 @@ function typeLabel(type: string): string {
   const typeLabels: Record<string, string> = {
     FOOD: strings.form.typeFood,
     DRINK: strings.form.typeDrink,
+    SNACK: strings.form.typeSnack,
   };
   return typeLabels[type] ?? type;
 }
@@ -57,7 +60,7 @@ const confirmingDeleteId = ref<string | null>(null);
 
 function startEdit(entry: ListEntry) {
   editingId.value = entry.id;
-  editAmount.value = String(entry.grossWeightGrams ?? entry.nettoWeightGrams ?? '');
+  editAmount.value = String(entry.grossWeightGrams ?? entry.nettoWeightGrams ?? entry.pieceCount ?? '');
   editTime.value = localTimeString(new Date(entry.timestamp));
   confirmingDeleteId.value = null;
 }
@@ -72,30 +75,19 @@ function cancelEdit() {
 }
 
 function saveEdit(entry: ListEntry) {
-  const weight = Number(editAmount.value);
-  if (!editAmount.value || !Number.isFinite(weight) || weight <= 0 || !editTime.value) {
+  const amountValue = Number(editAmount.value);
+  if (!editAmount.value || !Number.isFinite(amountValue) || amountValue <= 0 || !editTime.value) {
     return;
   }
   const entryDate = localDateString(new Date(entry.timestamp));
   const timestamp = combineLocalDateAndTime(entryDate, editTime.value);
+  const base = { id: entry.id, role: entry.role, type: entry.type, description: entry.description, timestamp };
   const submission: EditSubmission =
-    entry.grossWeightGrams !== undefined
-      ? {
-          id: entry.id,
-          role: entry.role,
-          type: entry.type,
-          description: entry.description,
-          timestamp,
-          grossWeightGrams: weight,
-        }
-      : {
-          id: entry.id,
-          role: entry.role,
-          type: entry.type,
-          description: entry.description,
-          timestamp,
-          nettoWeightGrams: weight,
-        };
+    entry.pieceCount !== undefined
+      ? { ...base, pieceCount: amountValue }
+      : entry.grossWeightGrams !== undefined
+        ? { ...base, grossWeightGrams: amountValue }
+        : { ...base, nettoWeightGrams: amountValue };
   emit('edit', submission);
   editingId.value = null;
 }
@@ -125,7 +117,13 @@ function saveEdit(entry: ListEntry) {
     >
       <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
         <label class="text-xs text-slate-600">
-          {{ entry.grossWeightGrams !== undefined ? strings.form.grossWeight : strings.form.amount }}
+          {{
+            entry.pieceCount !== undefined
+              ? strings.form.pieceCount
+              : entry.grossWeightGrams !== undefined
+                ? strings.form.grossWeight
+                : strings.form.amount
+          }}
           <input
             data-testid="edit-amount-input"
             v-model="editAmount"
@@ -169,6 +167,7 @@ function saveEdit(entry: ListEntry) {
           <span class="font-medium">{{ roleLabel(entry.role) }}</span>
           <span>{{ typeLabel(entry.type) }}</span>
           <span>{{ entry.description }}</span>
+          <span v-if="entry.pieceCount !== undefined">{{ entry.pieceCount }} {{ strings.units.pieces }}</span>
           <span v-if="entry.nettoWeightGrams !== undefined"
             >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
           >

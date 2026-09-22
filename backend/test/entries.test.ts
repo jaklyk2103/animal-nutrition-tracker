@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ROLES,
+  SNACK_DESCRIPTIONS,
   isValidRole,
   isValidType,
   isValidTimestamp,
@@ -29,9 +30,10 @@ describe('isValidRole / isValidType', () => {
     expect(isValidRole('not-a-role')).toBe(false);
   });
 
-  it('accepts FOOD and DRINK, rejects anything else', () => {
+  it('accepts FOOD, DRINK and SNACK, rejects anything else', () => {
     expect(isValidType('FOOD')).toBe(true);
     expect(isValidType('DRINK')).toBe(true);
+    expect(isValidType('SNACK')).toBe(true);
     expect(isValidType('food')).toBe(false);
     expect(isValidType(undefined)).toBe(false);
   });
@@ -379,6 +381,66 @@ describe('validateEntryPayload', () => {
     );
     expect(cleaned).toEqual({ type: 'FOOD', description: 'Ancient food', nettoWeightGrams: 25 });
   });
+
+  it('accepts a consumed snack entry with a whole pieceCount, without requiring a recent label', () => {
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 1 },
+      data
+    );
+    expect(cleaned).toEqual({ type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 1 });
+  });
+
+  it('accepts a fractional pieceCount for a snack entry', () => {
+    const cleaned = validateEntryPayload(
+      'consumed',
+      { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 0.5 },
+      data
+    );
+    expect(cleaned.pieceCount).toBe(0.5);
+  });
+
+  it('rejects a snack entry with role=prepared', () => {
+    expect(() =>
+      validateEntryPayload(
+        'prepared',
+        { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 1 },
+        data
+      )
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a snack entry whose description is not in the snack catalog', () => {
+    expect(() =>
+      validateEntryPayload('consumed', { type: 'SNACK', description: 'Unknown treat', pieceCount: 1 }, data)
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a snack entry with a non-positive pieceCount', () => {
+    expect(() =>
+      validateEntryPayload(
+        'consumed',
+        { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 0 },
+        data
+      )
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a snack entry that also sets a weight field', () => {
+    expect(() =>
+      validateEntryPayload(
+        'consumed',
+        { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 1, nettoWeightGrams: 5 },
+        data
+      )
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a snack entry missing pieceCount', () => {
+    expect(() =>
+      validateEntryPayload('consumed', { type: 'SNACK', description: SNACK_DESCRIPTIONS[0] }, data)
+    ).toThrow(ValidationError);
+  });
 });
 
 describe('addEntry / updateEntry / deleteEntry', () => {
@@ -587,11 +649,13 @@ describe('computeSummary', () => {
           { description: 'Dry food', grams: 35 },
         ],
         drink: [{ description: 'Water', grams: 120 }],
+        snacks: [],
       },
       {
         date: '2026-07-26',
         food: [{ description: 'Dry food', grams: 42 }],
         drink: [],
+        snacks: [],
       },
     ]);
   });
@@ -636,5 +700,26 @@ describe('computeSummary', () => {
     ));
     const summary = computeSummary(data);
     expect(summary).toEqual([]);
+  });
+
+  it('buckets consumed snack entries by label per day, summing pieceCount separately from food/drink', () => {
+    let data = emptyData();
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 1 },
+      { id: 'a', timestamp: '2026-07-27T10:00:00.000Z' }
+    ));
+    ({ data } = addEntry(
+      data,
+      'consumed',
+      { type: 'SNACK', description: SNACK_DESCRIPTIONS[0], pieceCount: 0.5 },
+      { id: 'b', timestamp: '2026-07-27T18:00:00.000Z' }
+    ));
+
+    const summary = computeSummary(data);
+    expect(summary[0].snacks).toEqual([{ description: SNACK_DESCRIPTIONS[0], pieceCount: 1.5 }]);
+    expect(summary[0].food).toEqual([]);
+    expect(summary[0].drink).toEqual([]);
   });
 });

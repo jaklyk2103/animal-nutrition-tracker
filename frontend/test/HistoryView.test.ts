@@ -25,8 +25,8 @@ describe('HistoryView', () => {
     expect(wrapper.findAll('[data-testid="day-summary-food-skeleton"]').length).toBeGreaterThan(0);
 
     summaryDeferred.resolve([
-      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 35 }], drink: [] },
-      { date: '2026-07-28', food: [], drink: [] },
+      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 35 }], drink: [], snacks: [] },
+      { date: '2026-07-28', food: [], drink: [], snacks: [] },
     ]);
     await flushPromises();
 
@@ -36,7 +36,7 @@ describe('HistoryView', () => {
 
   it('shows a totals toggle with a nutrition summary on each day card', async () => {
     vi.mocked(getSummary).mockResolvedValue([
-      { date: '2026-07-29', food: [{ description: 'Sucha karma', grams: 100 }], drink: [] },
+      { date: '2026-07-29', food: [{ description: 'Sucha karma', grams: 100 }], drink: [], snacks: [] },
     ]);
 
     const wrapper = mount(HistoryView, { global: { stubs: { RouterLink: RouterLinkStub } } });

@@ -6,8 +6,8 @@ import type { EntryType, Role } from '../api/client';
 
 withDefaults(
   defineProps<{
-    labelOptionsByType?: Record<EntryType, string[]>;
-    contextHintByType?: Record<EntryType, string>;
+    labelOptionsByType?: Partial<Record<EntryType, string[]>>;
+    contextHintByType?: Partial<Record<EntryType, string>>;
     preparedStatus?: SubmitStatus;
     consumedStatus?: SubmitStatus;
   }>(),
@@ -28,6 +28,7 @@ const emit = defineEmits<{
       timestamp: string;
       nettoWeightGrams?: number;
       grossWeightGrams?: number;
+      pieceCount?: number;
     }
   ];
 }>();

@@ -10,6 +10,7 @@ import {
   type EntryType,
   type Role,
   type LabelAmount,
+  type SnackAmount,
 } from '../api/client';
 import EntryFormTabs from '../components/EntryFormTabs.vue';
 import DaySummary from '../components/DaySummary.vue';
@@ -32,18 +33,19 @@ const STATUS_RESET_DELAY_MS = 2500;
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
 const todayDrink = ref<LabelAmount[]>([]);
+const todaySnacks = ref<SnackAmount[]>([]);
 const foodLabels = ref<string[]>([]);
 const drinkLabels = ref<string[]>([]);
 const error = ref('');
 const entriesLoading = ref(true);
 const summaryLoading = ref(true);
 
-const labelOptionsByType = computed<Record<EntryType, string[]>>(() => ({
+const labelOptionsByType = computed<Partial<Record<EntryType, string[]>>>(() => ({
   FOOD: foodLabels.value,
   DRINK: drinkLabels.value,
 }));
 
-const contextHintByType = computed<Record<EntryType, string>>(() => ({
+const contextHintByType = computed<Partial<Record<EntryType, string>>>(() => ({
   FOOD: describeLatestPrepared('FOOD'),
   DRINK: describeLatestPrepared('DRINK'),
 }));
@@ -73,6 +75,7 @@ async function loadTodaySummary() {
     const effectiveRow = summary.find((row) => row.date === effectiveDate.value);
     todayFood.value = effectiveRow?.food ?? [];
     todayDrink.value = effectiveRow?.drink ?? [];
+    todaySnacks.value = effectiveRow?.snacks ?? [];
   } finally {
     summaryLoading.value = false;
   }
@@ -114,6 +117,7 @@ async function submit(
     timestamp: string;
     nettoWeightGrams?: number;
     grossWeightGrams?: number;
+    pieceCount?: number;
   }
 ) {
   submitStatusByRole[role].value = 'pending';
@@ -216,7 +220,13 @@ onMounted(refresh);
       {{ strings.dayFinish.finish }}
     </button>
 
-    <DaySummary :food="todayFood" :drink="todayDrink" :loading="summaryLoading" :show-totals="true" />
+    <DaySummary
+      :food="todayFood"
+      :drink="todayDrink"
+      :snacks="todaySnacks"
+      :loading="summaryLoading"
+      :show-totals="true"
+    />
 
     <EntryFormTabs
       :label-options-by-type="labelOptionsByType"

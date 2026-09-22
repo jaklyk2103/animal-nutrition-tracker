@@ -1,8 +1,10 @@
 export const ROLES = ['prepared', 'consumed'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const TYPES = ['FOOD', 'DRINK'] as const;
+export const TYPES = ['FOOD', 'DRINK', 'SNACK'] as const;
 export type EntryType = (typeof TYPES)[number];
+
+export const SNACK_DESCRIPTIONS = ['wątrobka', 'perliczka', 'dentabite'] as const;
 
 export const RECENT_LABEL_WINDOW_HOURS = 24;
 
@@ -14,6 +16,7 @@ export interface EntryPayload {
   description: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
+  pieceCount?: number;
 }
 
 export interface Entry extends EntryPayload {
@@ -36,10 +39,16 @@ export interface LabelAmount {
   grams: number;
 }
 
+export interface SnackAmount {
+  description: string;
+  pieceCount: number;
+}
+
 export interface SummaryRow {
   date: string;
   food: LabelAmount[];
   drink: LabelAmount[];
+  snacks: SnackAmount[];
 }
 
 export function isValidRole(role: string): role is Role {
@@ -47,7 +56,11 @@ export function isValidRole(role: string): role is Role {
 }
 
 export function isValidType(type: unknown): type is EntryType {
-  return type === 'FOOD' || type === 'DRINK';
+  return (TYPES as readonly unknown[]).includes(type);
+}
+
+function isValidSnackDescription(description: string): boolean {
+  return (SNACK_DESCRIPTIONS as readonly string[]).includes(description);
 }
 
 export function isValidTimestamp(value: unknown): value is string {
@@ -127,18 +140,34 @@ export function validateEntryPayload(
   if (!isValidRole(role)) {
     throw new ValidationError(`Unknown role: ${role}`);
   }
-  const { type, description, nettoWeightGrams, grossWeightGrams } = (payload ?? {}) as Record<
+  const { type, description, nettoWeightGrams, grossWeightGrams, pieceCount } = (payload ?? {}) as Record<
     string,
     unknown
   >;
 
   if (!isValidType(type)) {
-    throw new ValidationError('type must be FOOD or DRINK');
+    throw new ValidationError('type must be FOOD, DRINK or SNACK');
   }
   if (typeof description !== 'string' || description.trim() === '') {
     throw new ValidationError('description is required and must be a non-empty string');
   }
   const trimmedDescription = description.trim();
+
+  if (type === 'SNACK') {
+    if (role !== 'consumed') {
+      throw new ValidationError('snack entries can only be logged as consumed');
+    }
+    if (!isValidSnackDescription(trimmedDescription)) {
+      throw new ValidationError(`description must be one of: ${SNACK_DESCRIPTIONS.join(', ')}`);
+    }
+    if (nettoWeightGrams !== undefined || grossWeightGrams !== undefined) {
+      throw new ValidationError('snack entries cannot have a weight');
+    }
+    if (typeof pieceCount !== 'number' || !Number.isFinite(pieceCount) || pieceCount <= 0) {
+      throw new ValidationError('pieceCount must be a positive number');
+    }
+    return { type, description: trimmedDescription, pieceCount };
+  }
 
   const hasNetto = nettoWeightGrams !== undefined;
   const hasGross = grossWeightGrams !== undefined;
@@ -253,13 +282,21 @@ export function entriesForDate(data: Data, dateStr: string, tzOffsetMinutes: num
 }
 
 export function computeSummary(data: Data, tzOffsetMinutes: number = 0): SummaryRow[] {
-  const byDate = new Map<string, { food: Map<string, number>; drink: Map<string, number> }>();
+  const byDate = new Map<
+    string,
+    { food: Map<string, number>; drink: Map<string, number>; snacks: Map<string, number> }
+  >();
 
   for (const entry of data.consumed) {
     const date = entryDay(entry, tzOffsetMinutes);
-    const bucket = byDate.get(date) ?? { food: new Map<string, number>(), drink: new Map<string, number>() };
-    const labelMap = entry.type === 'FOOD' ? bucket.food : bucket.drink;
-    labelMap.set(entry.description, (labelMap.get(entry.description) ?? 0) + (entry.nettoWeightGrams ?? 0));
+    const bucket =
+      byDate.get(date) ?? { food: new Map<string, number>(), drink: new Map<string, number>(), snacks: new Map<string, number>() };
+    if (entry.type === 'SNACK') {
+      bucket.snacks.set(entry.description, (bucket.snacks.get(entry.description) ?? 0) + (entry.pieceCount ?? 0));
+    } else {
+      const labelMap = entry.type === 'FOOD' ? bucket.food : bucket.drink;
+      labelMap.set(entry.description, (labelMap.get(entry.description) ?? 0) + (entry.nettoWeightGrams ?? 0));
+    }
     byDate.set(date, bucket);
   }
 
@@ -269,11 +306,18 @@ export function computeSummary(data: Data, tzOffsetMinutes: number = 0): Summary
       .sort((a, b) => b.grams - a.grams);
   }
 
+  function toSortedSnackAmounts(labelMap: Map<string, number>): SnackAmount[] {
+    return [...labelMap.entries()]
+      .map(([description, pieceCount]) => ({ description, pieceCount }))
+      .sort((a, b) => b.pieceCount - a.pieceCount);
+  }
+
   return [...byDate.entries()]
     .map(([date, bucket]) => ({
       date,
       food: toSortedLabelAmounts(bucket.food),
       drink: toSortedLabelAmounts(bucket.drink),
+      snacks: toSortedSnackAmounts(bucket.snacks),
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }

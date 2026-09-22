@@ -21,7 +21,7 @@ export function combineLocalDateAndTime(dateStr: string, timeStr: string): strin
   return new Date(year, month - 1, day, hours, minutes).toISOString();
 }
 
-export type EntryType = 'FOOD' | 'DRINK';
+export type EntryType = 'FOOD' | 'DRINK' | 'SNACK';
 export type Role = 'prepared' | 'consumed';
 
 export interface EntryPayload {
@@ -31,6 +31,7 @@ export interface EntryPayload {
   day?: string;
   nettoWeightGrams?: number;
   grossWeightGrams?: number;
+  pieceCount?: number;
 }
 
 export interface Entry extends EntryPayload {
@@ -44,10 +45,16 @@ export interface LabelAmount {
   grams: number;
 }
 
+export interface SnackAmount {
+  description: string;
+  pieceCount: number;
+}
+
 export interface SummaryRow {
   date: string;
   food: LabelAmount[];
   drink: LabelAmount[];
+  snacks: SnackAmount[];
 }
 
 async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {

@@ -227,6 +227,40 @@ describe('POST /entries/:role', () => {
 
     expect(response.status).toBe(400);
   });
+
+  it('creates a consumed snack entry with a fractional pieceCount', async () => {
+    const store = fakeStore();
+    const app = createApp({
+      store,
+      tokenVerifier: fakeTokenVerifier(),
+      now: () => new Date('2026-07-27T10:00:00.000Z'),
+      idGenerator: () => 'fixed-id',
+    });
+
+    const response = await api(app)
+      .post('/entries/consumed')
+      .send({ type: 'SNACK', description: 'wątrobka', pieceCount: 0.5 });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      id: 'fixed-id',
+      timestamp: '2026-07-27T10:00:00.000Z',
+      type: 'SNACK',
+      description: 'wątrobka',
+      pieceCount: 0.5,
+    });
+  });
+
+  it('returns 400 for a snack entry logged as prepared', async () => {
+    const store = fakeStore();
+    const app = createApp({ store, tokenVerifier: fakeTokenVerifier() });
+
+    const response = await api(app)
+      .post('/entries/prepared')
+      .send({ type: 'SNACK', description: 'wątrobka', pieceCount: 1 });
+
+    expect(response.status).toBe(400);
+  });
 });
 
 describe('PATCH and DELETE /entries/:role/:id', () => {
@@ -489,7 +523,7 @@ describe('GET /summary', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+      { date: '2026-07-27', food: [{ description: 'Dry food', grams: 30 }], drink: [], snacks: [] },
     ]);
   });
 
@@ -509,7 +543,7 @@ describe('GET /summary', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 30 }], drink: [] },
+      { date: '2026-07-29', food: [{ description: 'Dry food', grams: 30 }], drink: [], snacks: [] },
     ]);
   });
 });
