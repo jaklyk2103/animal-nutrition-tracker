@@ -1,0 +1,74 @@
+# Development stack with hot reloading:
+#   docker compose -f docker-compose.dev.yml up
+# Frontend (Vite, HMR): http://localhost:5173  -  API (tsx watch): http://localhost:3001
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nutrition
+      POSTGRES_USER: nutrition
+      POSTGRES_PASSWORD: dev
+    ports:
+      - '5432:5432'
+    volumes:
+      - dev-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nutrition -d nutrition']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  install:
+    image: node:22-alpine
+    working_dir: /app
+    command: npm install
+    volumes:
+      - .:/app
+      - node-modules:/app/node_modules
+      - backend-node-modules:/app/backend/node_modules
+      - frontend-node-modules:/app/frontend/node_modules
+
+  backend:
+    image: node:22-alpine
+    working_dir: /app
+    command: npm run dev -w backend
+    environment:
+      DATABASE_URL: postgres://nutrition:dev@db:5432/nutrition
+      AUTH_SECRET: dev-secret
+      AUTH_USERS: jakub:devpass
+      PORT: 3001
+    ports:
+      - '3001:3001'
+    volumes:
+      - .:/app
+      - node-modules:/app/node_modules
+      - backend-node-modules:/app/backend/node_modules
+      - frontend-node-modules:/app/frontend/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      install:
+        condition: service_completed_successfully
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: npm run dev -w frontend
+    environment:
+      API_PROXY_TARGET: http://backend:3001
+    ports:
+      - '5173:5173'
+    volumes:
+      - .:/app
+      - node-modules:/app/node_modules
+      - backend-node-modules:/app/backend/node_modules
+      - frontend-node-modules:/app/frontend/node_modules
+    depends_on:
+      install:
+        condition: service_completed_successfully
+
+volumes:
+  dev-db-data:
+  node-modules:
+  backend-node-modules:
+  frontend-node-modules:
