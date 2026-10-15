@@ -10,7 +10,8 @@
     "test": "npm run test -w backend && npm run test -w frontend",
     "dev": "docker compose -f docker-compose.dev.yml up",
     "prod": "docker compose -f docker-compose.yml up --build -d",
-    "prod:root-cert": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt"
+    "prod:root-cert": "docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt",
+    "import-data-from-json": "node scripts/s3-export-to-sql.mjs data.json | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U nutrition nutrition"
   },
   "license": "ISC"
 }
