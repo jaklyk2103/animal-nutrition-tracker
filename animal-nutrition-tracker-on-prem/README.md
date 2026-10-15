@@ -22,9 +22,17 @@ cp .env.example .env      # set POSTGRES_PASSWORD, AUTH_SECRET, AUTH_USERS
 docker compose up --build -d
 ```
 
-Open `http://<host-ip>:8080` from any device on your network. A multi-stage build produces one small image: the minified frontend (with gzip compression and immutable asset caching) is served by the API server on the same origin. Data lives in the `db-data` volume.
+Open `https://<SITE_ADDRESS>` (e.g. `https://192.168.0.54`) from any device on your network; port 80 redirects to HTTPS. A Caddy proxy terminates TLS and forwards to the app container, which serves the API and the minified frontend (gzip, immutable asset caching) on the same origin. Data lives in the `db-data` volume. Open ports 80 and 443 on the host firewall.
 
-Note: the PWA service worker only registers over HTTPS or `localhost`, so on plain-HTTP LAN access the app works but isn't installable.
+### Trusting the certificate
+
+Caddy signs the certificate with its own local CA (`tls internal`), so devices show a warning until they trust that CA. Export it once:
+
+```sh
+npm run prod:root-cert    # writes ./caddy-root.crt
+```
+
+Install `caddy-root.crt` as a trusted root on each device (iOS: open the file, install the profile, then enable it under Settings > General > About > Certificate Trust Settings; Android: Settings > Security > Install a certificate > CA certificate; macOS: Keychain Access > System > set "Always Trust"). After that the PWA service worker registers and the app is installable. The CA lives in the `caddy-data` volume; keep it to avoid re-trusting.
 
 ## Users
 
