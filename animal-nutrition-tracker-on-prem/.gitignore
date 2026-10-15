@@ -147,3 +147,7 @@ docs/superpowers/
 
 # CDK
 infra/cdk.out/
+
+# HTTPS certificate
+*.crt
+caddy-data/

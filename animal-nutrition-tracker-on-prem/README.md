@@ -32,7 +32,7 @@ Caddy signs the certificate with its own local CA (`tls internal`), so devices s
 npm run prod:root-cert    # writes ./caddy-root.crt
 ```
 
-Install `caddy-root.crt` as a trusted root on each device (iOS: open the file, install the profile, then enable it under Settings > General > About > Certificate Trust Settings; Android: Settings > Security > Install a certificate > CA certificate; macOS: Keychain Access > System > set "Always Trust"). After that the PWA service worker registers and the app is installable. The CA lives in the `caddy-data` volume; keep it to avoid re-trusting.
+Install `caddy-root.crt` as a trusted root on each device (iOS: open the file, install the profile, then enable it under Settings > General > About > Certificate Trust Settings; Android: Settings > Security > Install a certificate > CA certificate; macOS: Keychain Access > System > set "Always Trust"). After that the PWA service worker registers and the app is installable. The CA lives in the `./caddy-data` folder (a bind mount, so `docker compose down -v` does not delete it); keep and back up that folder, and never commit it, to avoid re-trusting every device.
 
 ## Users
 

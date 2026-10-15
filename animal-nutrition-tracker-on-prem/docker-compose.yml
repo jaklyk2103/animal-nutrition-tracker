@@ -41,12 +41,11 @@ services:
       - '443:443'
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
+      - ./caddy-data:/data
       - caddy-config:/config
     depends_on:
       - app
 
 volumes:
   db-data:
-  caddy-data:
   caddy-config:
