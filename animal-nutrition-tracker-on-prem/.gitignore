@@ -151,3 +151,5 @@ infra/cdk.out/
 # HTTPS certificate
 *.crt
 caddy-data/
+
+**/data.json
