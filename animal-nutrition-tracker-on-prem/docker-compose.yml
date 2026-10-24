@@ -1,5 +1,5 @@
 # Production stack: one optimized image serves the API and the minified frontend,
-# behind a Caddy reverse proxy that terminates HTTPS with its own local CA.
+# on the shared smart-home reverse proxy, which terminates HTTPS.
 #   cp .env.example .env   # then edit the secrets
 #   docker compose up --build -d
 services:
@@ -27,25 +27,18 @@ services:
       AUTH_USERS: ${AUTH_USERS:?set AUTH_USERS in .env}
     expose:
       - '3000'
+    networks:
+      default:
+      smart-home-services:
+        aliases:
+          - nutrition-tracker-app
     depends_on:
       db:
         condition: service_healthy
 
-  proxy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
-    ports:
-      - '80:80'
-      - '443:443'
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - app
+networks:
+  smart-home-services:
+    external: true
 
 volumes:
   db-data:
-  caddy-config:

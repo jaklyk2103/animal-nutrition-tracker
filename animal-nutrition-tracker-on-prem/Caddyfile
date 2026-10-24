@@ -1,8 +1,0 @@
-{
-	default_sni {$SITE_ADDRESS:localhost}
-}
-
-{$SITE_ADDRESS:localhost} {
-	tls internal
-	reverse_proxy app:3000
-}
