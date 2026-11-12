@@ -17,8 +17,7 @@ import {
 } from './entries';
 import type { EntryRepository } from './repository';
 import { createAuthMiddleware } from './auth/middleware';
-import { createAuthRouter } from './auth/routes';
-import type { UserStore } from './auth/users';
+import type { VerifyToken } from './auth/tokenVerifier';
 
 function parseTzOffsetMinutes(value: unknown): number {
   const parsed = Number(value);
@@ -35,8 +34,8 @@ const handle =
 
 export interface CreateAppOptions {
   repo: EntryRepository;
-  users: UserStore;
-  authSecret: string;
+  /** Verifies a Keycloak access token and returns its claims; rejects when it is not valid. */
+  verifyToken: VerifyToken;
   /** Directory with the built frontend; when set it is served at / with an SPA fallback. */
   staticDir?: string;
   now?: () => Date;
@@ -45,8 +44,7 @@ export interface CreateAppOptions {
 
 export function createApp({
   repo,
-  users,
-  authSecret,
+  verifyToken,
   staticDir,
   now = () => new Date(),
   idGenerator = uuidv4,
@@ -57,11 +55,10 @@ export function createApp({
 
   const api = Router();
   api.use(express.json());
-  api.use(createAuthRouter({ users, secret: authSecret }));
   api.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
-  api.use(createAuthMiddleware(authSecret));
+  api.use(createAuthMiddleware(verifyToken));
 
   api.get(
     '/entries',

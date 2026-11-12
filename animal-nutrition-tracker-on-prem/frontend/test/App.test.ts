@@ -7,20 +7,11 @@ const routeName = ref('today');
 vi.mock('vue-router', () => ({ useRoute: () => ({ name: routeName.value }) }));
 
 describe('App', () => {
-  it('renders AppShell chrome for non-login routes', () => {
+  it('renders the AppShell chrome around the router view', () => {
     routeName.value = 'today';
     const wrapper = mount(App, {
       global: { stubs: { AppShell: true, RouterView: true } },
     });
     expect(wrapper.findComponent({ name: 'AppShell' }).exists()).toBe(true);
-  });
-
-  it('renders only the router view for the login route, without AppShell', () => {
-    routeName.value = 'login';
-    const wrapper = mount(App, {
-      global: { stubs: { AppShell: true, RouterView: true } },
-    });
-    expect(wrapper.findComponent({ name: 'AppShell' }).exists()).toBe(false);
-    expect(wrapper.findComponent({ name: 'RouterView' }).exists()).toBe(true);
   });
 });

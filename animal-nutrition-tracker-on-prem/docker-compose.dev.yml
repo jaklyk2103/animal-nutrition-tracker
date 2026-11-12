@@ -18,6 +18,27 @@ services:
       timeout: 3s
       retries: 15
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+    ports:
+      - '8180:8080'
+    volumes:
+      - ./auth/realm-dev.json:/opt/keycloak/data/import/realm.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          bash -c 'exec 3<>/dev/tcp/localhost/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && grep -q "\"status\": \"UP\"" <&3'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
   install:
     image: node:22-alpine
     working_dir: /app
@@ -34,8 +55,9 @@ services:
     command: npm run dev -w backend
     environment:
       DATABASE_URL: postgres://nutrition:dev@db:5432/nutrition
-      AUTH_SECRET: dev-secret
-      AUTH_USERS: jakub:devpass
+      KEYCLOAK_ISSUER_URL: http://localhost:8180/realms/animal-nutrition-tracker
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/animal-nutrition-tracker/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
       PORT: 3001
     ports:
       - '3001:3001'
@@ -47,6 +69,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
       install:
         condition: service_completed_successfully
 
@@ -56,6 +80,9 @@ services:
     command: npm run dev -w frontend
     environment:
       API_PROXY_TARGET: http://backend:3001
+      VITE_KEYCLOAK_URL: http://localhost:8180
+      VITE_KEYCLOAK_REALM: animal-nutrition-tracker
+      VITE_KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
     ports:
       - '5173:5173'
     volumes:

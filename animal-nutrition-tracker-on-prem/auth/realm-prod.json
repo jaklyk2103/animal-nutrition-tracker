@@ -1,0 +1,20 @@
+{
+  "realm": "animal-nutrition-tracker",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "animal-nutrition-tracker-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${APP_PUBLIC_URL}/*"],
+      "webOrigins": ["${APP_PUBLIC_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_PUBLIC_URL}/*"
+      }
+    }
+  ]
+}

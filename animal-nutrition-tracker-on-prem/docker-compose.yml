@@ -1,5 +1,6 @@
-# Production stack: one optimized image serves the API and the minified frontend,
-# on the shared smart-home reverse proxy, which terminates HTTPS.
+# Production stack: one optimized image serves the API and the minified frontend, and a
+# Keycloak instance handles login. Both are published by the shared smart-home reverse proxy
+# (Cloudflare Tunnel), which terminates HTTPS.
 #   cp .env.example .env   # then edit the secrets
 #   docker compose up --build -d
 services:
@@ -12,19 +13,62 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U nutrition -d nutrition']
       interval: 5s
       timeout: 3s
       retries: 10
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    restart: unless-stopped
+    command: start --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: nutrition
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set KC_BOOTSTRAP_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      KC_HOSTNAME: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL in .env}
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: 'true'
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?set APP_PUBLIC_URL in .env}
+    volumes:
+      - ./auth/realm-prod.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      default:
+      smart-home-services:
+        aliases:
+          - nutrition-tracker-keycloak
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          bash -c 'exec 3<>/dev/tcp/localhost/9000 && printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && grep -q "\"status\": \"UP\"" <&3'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_KEYCLOAK_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL in .env}
+        VITE_KEYCLOAK_REALM: animal-nutrition-tracker
+        VITE_KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://nutrition:${POSTGRES_PASSWORD}@db:5432/nutrition
-      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
-      AUTH_USERS: ${AUTH_USERS:?set AUTH_USERS in .env}
+      KEYCLOAK_ISSUER_URL: ${AUTH_PUBLIC_URL}/realms/animal-nutrition-tracker
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/animal-nutrition-tracker/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
     expose:
       - '3000'
     networks:

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createApp } from './app';
 import { createPool, migrate } from './db';
 import { createPgRepository } from './pgRepository';
-import { createPgUserStore, parseUsers } from './auth/users';
+import { createRemoteKeys, createTokenVerifier } from './auth/tokenVerifier';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -13,18 +13,18 @@ function requireEnv(name: string): string {
 }
 
 const port = Number(process.env.PORT ?? 3001);
-const authSecret = requireEnv('AUTH_SECRET');
 const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : undefined;
 
 const pool = createPool(requireEnv('DATABASE_URL'));
 await migrate(pool);
 
-const users = createPgUserStore(pool);
-for (const user of parseUsers(process.env.AUTH_USERS ?? '')) {
-  await users.upsert(user.email, user.password);
-}
+const verifyToken = createTokenVerifier({
+  issuer: requireEnv('KEYCLOAK_ISSUER_URL'),
+  clientId: requireEnv('KEYCLOAK_CLIENT_ID'),
+  keys: createRemoteKeys(requireEnv('KEYCLOAK_JWKS_URL')),
+});
 
-const app = createApp({ repo: createPgRepository(pool), users, authSecret, staticDir });
+const app = createApp({ repo: createPgRepository(pool), verifyToken, staticDir });
 const server = app.listen(port, () => {
   console.log(`API listening on port ${port}${staticDir ? ` (serving frontend from ${staticDir})` : ''}`);
 });

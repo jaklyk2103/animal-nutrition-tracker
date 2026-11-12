@@ -11,30 +11,44 @@ docker compose -f docker-compose.dev.yml up      # or: npm run dev
 - Frontend (Vite + HMR): http://localhost:5173 (proxies `/api` to the backend)
 - API (`tsx watch`): http://localhost:3001/api
 - Postgres: `localhost:5432` (user/db `nutrition`, password `dev`)
-- Login: `jakub` / `devpass`
+- Keycloak (login): http://localhost:8180, admin console login `admin` / `admin`. The imported realm has the user `jakub` / `devpass`.
 
 Sources are bind-mounted; dependencies live in named volumes, so the first start installs them and later starts are fast.
 
 ## Production
 
 ```sh
-cp .env.example .env      # set POSTGRES_PASSWORD, AUTH_SECRET, AUTH_USERS
+cp .env.example .env      # set POSTGRES_PASSWORD, the Keycloak admin and the two public URLs
 docker compose up --build -d
 ```
 
 The app container serves the API and the minified frontend (gzip, immutable asset caching) on the same origin and exposes port 3000 only on the shared `smart-home-services` Docker network under the alias `nutrition-tracker-app`. HTTPS is terminated by the shared reverse proxy in `smart-home/reverse-proxy`, which publishes the app at `https://nutrition.<domain>` through a Cloudflare Tunnel. Start that proxy first so the network exists. Data lives in the `db-data` volume.
 
-## Users
+## Users and login
 
-Users are stored in Postgres (scrypt-hashed). `AUTH_USERS` (`email:password,...`) is upserted on every start; change a password by editing it and restarting.
+Login is handled by a Keycloak instance (realm `animal-nutrition-tracker`, public client `animal-nutrition-tracker-frontend`, authorization code flow with PKCE) that stores its data in a `keycloak` database in the same Postgres. The `keycloak` container joins the shared network under the alias `nutrition-tracker-keycloak` and is published at `AUTH_PUBLIC_URL` (`https://nutrition-auth.<domain>`); the app is `APP_PUBLIC_URL` (`https://nutrition.<domain>`). `AUTH_PUBLIC_URL` is baked into the frontend at build time, so rebuild after changing it. The realm has brute-force protection on.
+
+The backend accepts only Keycloak access tokens: it checks the signature against the realm's keys, the issuer and that the token was issued to the frontend client.
+
+The realm file is imported on the first start only, and it has no users. Create one (the bootstrap admin comes from `.env`):
+
+```sh
+docker compose exec keycloak sh -c '
+  K=/opt/keycloak/bin/kcadm.sh
+  $K config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  $K create users -r animal-nutrition-tracker -s username=<name> -s enabled=true
+  $K set-password -r animal-nutrition-tracker --username <name> --new-password <password>'
+```
+
+The `keycloak` database is created by `postgres/init/`, which only runs when the Postgres volume is first created. On an installation that already had data, create it once: `docker compose exec db psql -U nutrition -c 'CREATE DATABASE keycloak'`. To change the public URLs of an existing installation, also update the client's redirect URIs and web origins in the Keycloak admin console, because the realm is not imported again.
 
 ## API
 
-All under `/api`, bearer-token protected except `/api/auth/*` and `/api/health`: `POST /auth/login`, `POST /auth/refresh`, `GET /entries`, `GET /summary`, `GET /labels`, `POST /entries/:role`, `PATCH|DELETE /entries/:role/:id`.
+All under `/api`, bearer-token protected (a Keycloak access token) except `/api/health`: `GET /entries`, `GET /summary`, `GET /labels`, `POST /entries/:role`, `PATCH|DELETE /entries/:role/:id`.
 
 ## Data model
 
-`entries` (id, role `prepared|consumed`, type `FOOD|DRINK|SNACK`, description, netto/gross weight, piece count, `logged_at timestamptz`, optional `day date`) and `users`. The schema is created idempotently on startup (`backend/src/db.ts`).
+`entries` (id, role `prepared|consumed`, type `FOOD|DRINK|SNACK`, description, netto/gross weight, piece count, `logged_at timestamptz`, optional `day date`) The schema is created idempotently on startup (`backend/src/db.ts`).
 
 ## Tests
 

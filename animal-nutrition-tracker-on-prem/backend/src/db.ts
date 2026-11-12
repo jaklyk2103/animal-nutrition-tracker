@@ -17,11 +17,6 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 CREATE INDEX IF NOT EXISTS entries_logged_at_idx ON entries (logged_at DESC);
 CREATE INDEX IF NOT EXISTS entries_label_idx ON entries (type, description, logged_at DESC);
-
-CREATE TABLE IF NOT EXISTS users (
-  email          text PRIMARY KEY,
-  password_hash  text NOT NULL
-);
 `;
 
 export function createPool(connectionString: string): pg.Pool {

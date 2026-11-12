@@ -1,6 +1,5 @@
 import { toLocalDateString, type ConsumptionTotal, type Entry, type EntryWithRole, type Role } from '../../src/entries';
 import type { EntryRepository } from '../../src/repository';
-import type { UserStore } from '../../src/auth/users';
 
 export function createMemoryRepository(): EntryRepository & { rows: EntryWithRole[] } {
   const rows: EntryWithRole[] = [];
@@ -67,17 +66,6 @@ export function createMemoryRepository(): EntryRepository & { rows: EntryWithRol
       if (index === -1) return false;
       rows.splice(index, 1);
       return true;
-    },
-  };
-}
-
-export function createMemoryUserStore(users: Record<string, string>): UserStore {
-  return {
-    async verifyCredentials(email, password) {
-      return users[email] === password;
-    },
-    async upsert(email, password) {
-      users[email] = password;
     },
   };
 }

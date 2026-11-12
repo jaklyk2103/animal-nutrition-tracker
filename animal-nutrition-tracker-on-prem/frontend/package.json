@@ -10,6 +10,7 @@
     "generate-icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "keycloak-js": "^26.2.4",
     "vite-plugin-pwa": "^1.3.0",
     "vue": "^3.4.0",
     "vue-router": "^4.4.0"

@@ -1,0 +1,30 @@
+{
+  "realm": "animal-nutrition-tracker",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "animal-nutrition-tracker-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "jakub",
+      "enabled": true,
+      "email": "jakub@example.com",
+      "emailVerified": true,
+      "firstName": "Jakub",
+      "lastName": "Dev",
+      "credentials": [{ "type": "password", "value": "devpass", "temporary": false }]
+    }
+  ]
+}

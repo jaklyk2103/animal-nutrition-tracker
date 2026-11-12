@@ -4,14 +4,15 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { createMemoryRepository, createMemoryUserStore } from './helpers/memoryRepository';
+import { createMemoryRepository } from './helpers/memoryRepository';
 
 describe('static frontend serving', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-'));
   const app = createApp({
     repo: createMemoryRepository(),
-    users: createMemoryUserStore({}),
-    authSecret: 's',
+    verifyToken: async () => {
+      throw new Error('invalid token');
+    },
     staticDir: dir,
   });
 

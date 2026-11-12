@@ -10,10 +10,10 @@ import {
   localTimeString,
   combineLocalDateAndTime,
 } from '../src/api/client';
-import { getIdToken, logout } from '../src/auth/session';
+import { getAccessToken, logout } from '../src/auth/keycloak';
 
-vi.mock('../src/auth/session', () => ({
-  getIdToken: vi.fn(async (forceRefresh?: boolean) => (forceRefresh ? 'refreshed-token' : 'initial-token')),
+vi.mock('../src/auth/keycloak', () => ({
+  getAccessToken: vi.fn(async (forceRefresh?: boolean) => (forceRefresh ? 'refreshed-token' : 'initial-token')),
   logout: vi.fn(),
 }));
 
@@ -163,11 +163,11 @@ describe('api client', () => {
 describe('api client authentication', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(getIdToken).mockClear();
+    vi.mocked(getAccessToken).mockClear();
     vi.mocked(logout).mockClear();
   });
 
-  it('attaches the Authorization header from getIdToken', async () => {
+  it('attaches the Authorization header from getAccessToken', async () => {
     mockFetchOnce([]);
     await getEntries();
     expect(fetch).toHaveBeenCalledWith(
@@ -186,7 +186,7 @@ describe('api client authentication', () => {
 
     const result = await getEntries();
     expect(result).toEqual([]);
-    expect(getIdToken).toHaveBeenCalledWith(true);
+    expect(getAccessToken).toHaveBeenCalledWith(true);
   });
 
   it('logs out when the retried request also gets a 401', async () => {

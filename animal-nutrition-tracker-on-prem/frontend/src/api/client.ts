@@ -1,4 +1,4 @@
-import { getIdToken, logout } from '../auth/session';
+import { getAccessToken, logout } from '../auth/keycloak';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -58,7 +58,7 @@ export interface SummaryRow {
 }
 
 async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {
-  const token = await getIdToken(isRetry);
+  const token = await getAccessToken(isRetry);
   const headers = { ...(options.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
   const response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
   if (response.status === 401 && !isRetry) {

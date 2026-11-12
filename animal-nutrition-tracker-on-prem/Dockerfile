@@ -8,6 +8,12 @@ COPY frontend/package.json frontend/
 RUN npm ci
 
 FROM deps AS frontend-build
+ARG VITE_KEYCLOAK_URL
+ARG VITE_KEYCLOAK_REALM=animal-nutrition-tracker
+ARG VITE_KEYCLOAK_CLIENT_ID=animal-nutrition-tracker-frontend
+ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
+    VITE_KEYCLOAK_REALM=$VITE_KEYCLOAK_REALM \
+    VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
 COPY frontend frontend
 RUN npm run build -w frontend
 

@@ -1,15 +1,8 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
 import { strings } from '../strings';
-import { logout } from '../auth/session';
+import { logout } from '../auth/keycloak';
 import LanguageToggle from './LanguageToggle.vue';
 
-const router = useRouter();
-
-function onLogout(): void {
-  logout();
-  router.push({ name: 'login' });
-}
 </script>
 
 <template>
@@ -21,7 +14,7 @@ function onLogout(): void {
         data-testid="logout-button"
         type="button"
         class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-        @click="onLogout"
+        @click="logout"
       >
         {{ strings.auth.logout }}
       </button>
