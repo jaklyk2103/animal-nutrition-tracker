@@ -22,7 +22,7 @@ cp .env.example .env      # set POSTGRES_PASSWORD, AUTH_SECRET, AUTH_USERS
 docker compose up --build -d
 ```
 
-The app container serves the API and the minified frontend (gzip, immutable asset caching) on the same origin and exposes port 3000 only on the shared `smart-home-services` Docker network under the alias `nutrition-tracker-app`. HTTPS is terminated by the shared reverse proxy in `smart-home/reverse-proxy`, which publishes the app at `https://<machine>.<tailnet>.ts.net:8445` using a Tailscale certificate. Start that proxy first so the network exists. Data lives in the `db-data` volume.
+The app container serves the API and the minified frontend (gzip, immutable asset caching) on the same origin and exposes port 3000 only on the shared `smart-home-services` Docker network under the alias `nutrition-tracker-app`. HTTPS is terminated by the shared reverse proxy in `smart-home/reverse-proxy`, which publishes the app at `https://nutrition.<domain>` through a Cloudflare Tunnel. Start that proxy first so the network exists. Data lives in the `db-data` volume.
 
 ## Users
 
