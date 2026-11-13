@@ -4,7 +4,7 @@ import { computeNutritionSummary } from '../src/nutritionTotals';
 describe('computeNutritionSummary', () => {
   it('calculates calories and fluids for dry food using the configured factors', () => {
     const result = computeNutritionSummary([{ description: 'Sucha karma', grams: 100 }], []);
-    expect(result).toEqual({ calories: 35, fluidMl: 6 });
+    expect(result).toEqual({ calories: 350, fluidMl: 6 });
   });
 
   it('calculates calories and fluids for wet food using the configured factors', () => {
@@ -15,9 +15,9 @@ describe('computeNutritionSummary', () => {
   it('splits a mix entry by its recipe ratio, scaled to the grams actually eaten', () => {
     // Mieszanka 30/9/10 -> wet 30, water 9, dry 10 out of 49 total, scaled to 49g eaten.
     const result = computeNutritionSummary([{ description: 'Mieszanka 30/9/10', grams: 49 }], []);
-    // wet 30g -> 30kcal, dry 10g -> 3.5kcal => 33.5 -> rounds to 34
+    // wet 30g -> 30kcal, dry 10g -> 35kcal => 65
     // fluid: water 9g + wet 30g*0.75=22.5 + dry 10g*0.06=0.6 => 32.1 -> rounds to 32
-    expect(result).toEqual({ calories: 34, fluidMl: 32 });
+    expect(result).toEqual({ calories: 65, fluidMl: 32 });
   });
 
   it('ignores an index number before the ratio in a mix description', () => {
@@ -57,7 +57,7 @@ describe('computeNutritionSummary', () => {
       ],
       []
     );
-    expect(result).toEqual({ calories: 34, fluidMl: 29 });
+    expect(result).toEqual({ calories: 113, fluidMl: 29 });
   });
 
   it('folds snack kcal into the calorie total without affecting fluids', () => {
@@ -76,7 +76,7 @@ describe('computeNutritionSummary', () => {
       [],
       [{ description: 'perliczka', pieceCount: 1 }]
     );
-    expect(result).toEqual({ calories: 39, fluidMl: 6 });
+    expect(result).toEqual({ calories: 354, fluidMl: 6 });
   });
 
   it('defaults snacks to an empty list', () => {

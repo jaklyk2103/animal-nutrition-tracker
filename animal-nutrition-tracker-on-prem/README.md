@@ -22,11 +22,13 @@ cp .env.example .env      # set POSTGRES_PASSWORD, the Keycloak admin and the tw
 docker compose up --build -d
 ```
 
-The app container serves the API and the minified frontend (gzip, immutable asset caching) on the same origin and exposes port 3000 only on the shared `smart-home-services` Docker network under the alias `nutrition-tracker-app`. HTTPS is terminated by the shared reverse proxy in `smart-home/reverse-proxy`, which publishes the app at `https://nutrition.<domain>` through a Cloudflare Tunnel. Start that proxy first so the network exists. Data lives in the `db-data` volume.
+The app container serves the API and the minified frontend (gzip, immutable asset caching) on the same origin and exposes port 3000 only on the shared `smart-home-services` Docker network under the alias `nutrition-tracker-app`. HTTPS is terminated by the shared reverse proxy in `smart-home/reverse-proxy`, which publishes the app at `https://animal-nutritracker.<domain>` through a Cloudflare Tunnel. Start that proxy first so the network exists. Data lives in the `db-data` volume.
 
 ## Users and login
 
-Login is handled by a Keycloak instance (realm `animal-nutrition-tracker`, public client `animal-nutrition-tracker-frontend`, authorization code flow with PKCE) that stores its data in a `keycloak` database in the same Postgres. The `keycloak` container joins the shared network under the alias `nutrition-tracker-keycloak` and is published at `AUTH_PUBLIC_URL` (`https://nutrition-auth.<domain>`); the app is `APP_PUBLIC_URL` (`https://nutrition.<domain>`). `AUTH_PUBLIC_URL` is baked into the frontend at build time, so rebuild after changing it. The realm has brute-force protection on.
+Login is handled by a Keycloak instance (realm `animal-nutrition-tracker`, public client `animal-nutrition-tracker-frontend`, authorization code flow with PKCE) that stores its data in a `keycloak` database in the same Postgres. The `keycloak` container joins the shared network under the alias `nutrition-tracker-keycloak` and is published at `AUTH_PUBLIC_URL` (`https://animal-nutritracker-auth.<domain>`); the app is `APP_PUBLIC_URL` (`https://animal-nutritracker.<domain>`). `AUTH_PUBLIC_URL` is baked into the frontend at build time, so rebuild after changing it. The realm has brute-force protection on.
+
+Calorie and water totals use `KCAL_PER_100G_DRY`, `KCAL_PER_100G_WET`, `WATER_PERCENT_DRY` and `WATER_PERCENT_WET` from `.env`. They are baked into the frontend at build time, so rebuild after changing them.
 
 The backend accepts only Keycloak access tokens: it checks the signature against the realm's keys, the issuer and that the token was issued to the frontend client.
 

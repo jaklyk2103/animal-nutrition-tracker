@@ -185,7 +185,7 @@ describe('DaySummary', () => {
     await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
 
     const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
-    expect(nutrition).toContain('Calories: 35 kcal');
+    expect(nutrition).toContain('Calories: 350 kcal');
     expect(nutrition).toContain('Fluids: 56 ml');
   });
 
@@ -202,7 +202,7 @@ describe('DaySummary', () => {
     await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
 
     const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
-    expect(nutrition).toContain('Calories: 47 kcal');
+    expect(nutrition).toContain('Calories: 362 kcal');
   });
 
   it('shows a Snacks — Xkcal row in the food totals when snacks are logged', async () => {

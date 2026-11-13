@@ -24,6 +24,7 @@
       "emailVerified": true,
       "firstName": "Jakub",
       "lastName": "Dev",
+      "realmRoles": ["default-roles-animal-nutrition-tracker"],
       "credentials": [{ "type": "password", "value": "devpass", "temporary": false }]
     }
   ]

@@ -63,6 +63,10 @@ services:
         VITE_KEYCLOAK_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL in .env}
         VITE_KEYCLOAK_REALM: animal-nutrition-tracker
         VITE_KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
+        VITE_KCAL_PER_100G_DRY: ${KCAL_PER_100G_DRY:-}
+        VITE_KCAL_PER_100G_WET: ${KCAL_PER_100G_WET:-}
+        VITE_WATER_PERCENT_DRY: ${WATER_PERCENT_DRY:-}
+        VITE_WATER_PERCENT_WET: ${WATER_PERCENT_WET:-}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://nutrition:${POSTGRES_PASSWORD}@db:5432/nutrition

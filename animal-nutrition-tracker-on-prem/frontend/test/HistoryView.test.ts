@@ -44,7 +44,7 @@ describe('HistoryView', () => {
 
     expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(true);
     await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('35 kcal');
+    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('350 kcal');
   });
 
   it('folds snack kcal from the summary into each day card total', async () => {
