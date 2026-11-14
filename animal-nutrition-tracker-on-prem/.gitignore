@@ -153,3 +153,6 @@ infra/cdk.out/
 caddy-data/
 
 **/data.json
+
+# on-prem database backups
+backups/
