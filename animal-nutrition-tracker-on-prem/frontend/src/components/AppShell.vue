@@ -47,7 +47,7 @@ function isActive(item: NavItem): boolean {
         <slot />
       </main>
 
-      <nav class="fixed inset-x-0 bottom-0 flex bg-slate-900 py-1.5 md:hidden">
+      <nav class="fixed inset-x-0 bottom-0 flex bg-slate-900 pb-[calc(env(safe-area-inset-bottom,0px)+0.375rem)] pt-1.5 md:hidden">
         <router-link
           v-for="item in navItems"
           :key="item.routeName"
