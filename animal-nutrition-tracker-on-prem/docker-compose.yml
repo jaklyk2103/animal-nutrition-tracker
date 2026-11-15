@@ -84,9 +84,33 @@ services:
       db:
         condition: service_healthy
 
+  # Uploads database dumps to the S3 bucket defined in infra/ (see README, "Backups").
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_BUCKET: ${BACKUP_BUCKET:-}
+      BACKUP_INTERVAL_MINUTES: ${BACKUP_INTERVAL_MINUTES:-10}
+      AWS_REGION: ${BACKUP_AWS_REGION:-eu-west-1}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - backup-state:/state
+    healthcheck:
+      test: ['CMD-SHELL', 'find /state/last-success -mmin -$$((3 * ${BACKUP_INTERVAL_MINUTES:-10})) | grep -q .']
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+    depends_on:
+      db:
+        condition: service_healthy
+
 networks:
   smart-home-services:
     external: true
 
 volumes:
   db-data:
+  backup-state:

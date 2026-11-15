@@ -61,3 +61,31 @@ npm install && npm test
 ## Syncing data from the AWS version
 
 `npm run sync-from-aws` copies entries logged in the AWS version into this database. It needs an active `aws login` session (read-only access to the CloudFormation stack and the data bucket in `eu-west-1`; override with `AWS_REGION` and `AWS_STACK`). Each run writes a database backup to `backups/` first, then adds only the entries that are missing here. Entries edited or deleted on AWS are not carried across, and re-running is safe.
+
+## Backups
+
+The `backup` container copies both databases to a private, versioned S3 bucket that is defined as code in `infra/` (AWS CDK, stack `AnimalNutritionTrackerBackupStack`, `eu-west-1`).
+
+- **When:** every `BACKUP_INTERVAL_MINUTES` (default 10) it dumps the `nutrition` database and uploads the dump only if the data changed since the last upload, so a new entry is in S3 within minutes and quiet days produce no uploads. The `keycloak` database changes on every login, so it is uploaded once a day.
+- **Where:** `s3://<bucket>/postgres/nutrition/<timestamp>.sql.gz` and `.../postgres/keycloak/...`. Objects expire after 180 days (old versions after 30), see `infra/lib/backup-stack.ts`.
+- **Safety:** the job runs as an IAM user that can only put objects under `postgres/`, so a leaked key cannot read, overwrite or delete backups. The container turns `unhealthy` in `docker compose ps` if no check succeeded for three intervals.
+
+### Set up (once)
+
+1. `aws login`, then `npm run infra:deploy` creates the bucket and the writer user (the account must be CDK-bootstrapped, which it already is if the AWS version was deployed there).
+2. `sh scripts/create-backup-access-key.sh` creates an access key for the writer user and stores it in `.env` as `BACKUP_*` (the secret is never printed).
+3. `docker compose up -d --build backup`.
+
+`npm run backup-now` takes both dumps immediately. Rotate the key by running the script again and deleting the old key in the IAM console.
+
+### Restore
+
+With an `aws login` session that can read the bucket (the writer user cannot):
+
+```sh
+aws s3 ls s3://<bucket>/postgres/nutrition/ | tail
+aws s3 cp s3://<bucket>/postgres/nutrition/<timestamp>.sql.gz - | gunzip \
+  | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U nutrition nutrition
+```
+
+The dump drops and recreates the tables, so it replaces the current contents. Restore `keycloak` the same way (stop the `keycloak` container first). The bucket name is in `.env` (`BACKUP_BUCKET`) and in the stack output `BackupBucketName`.
