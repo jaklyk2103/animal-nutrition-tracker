@@ -58,10 +58,6 @@ All under `/api`, bearer-token protected (a Keycloak access token) except `/api/
 npm install && npm test
 ```
 
-## Syncing data from the AWS version
-
-`npm run sync-from-aws` copies entries logged in the AWS version into this database. It needs an active `aws login` session (read-only access to the CloudFormation stack and the data bucket in `eu-west-1`; override with `AWS_REGION` and `AWS_STACK`). Each run writes a database backup to `backups/` first, then adds only the entries that are missing here. Entries edited or deleted on AWS are not carried across, and re-running is safe.
-
 ## Backups
 
 The `backup` container copies both databases to a private, versioned S3 bucket that is defined as code in `infra/` (AWS CDK, stack `AnimalNutritionTrackerBackupStack`, `eu-west-1`).

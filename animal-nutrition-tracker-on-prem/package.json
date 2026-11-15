@@ -13,7 +13,6 @@
     "infra:install": "npm ci --prefix infra",
     "infra:deploy": "npm run infra:install && npm run deploy --prefix infra",
     "backup-now": "docker compose run --rm backup once",
-    "sync-from-aws": "sh scripts/sync-from-aws.sh",
     "import-data-from-json": "node scripts/s3-export-to-sql.mjs data.json | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U nutrition nutrition"
   },
   "license": "ISC"
