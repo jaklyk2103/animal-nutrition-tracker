@@ -306,6 +306,21 @@ export function createApp({
     })
   );
 
+  /**
+   * Frontends installed before animals existed (service-worker cached) still call /entries, /summary and
+   * /labels. Answer them with the caller's first animal so that they keep working until they update.
+   */
+  api.use(
+    handle(async (req, res, next) => {
+      if (/^\/(entries|summary|labels)(\/|\?|$)/.test(req.url)) {
+        const first = (await animals.listForUser(identityOf(res).sub)).find((a) => a.status === 'active');
+        if (!first) throw new NotFoundError('No animal to log entries for');
+        req.url = `/animals/${first.id}${req.url}`;
+      }
+      next();
+    })
+  );
+
   api.use('/animals/:animalId', scoped);
 
   api.use((_req, res) => {

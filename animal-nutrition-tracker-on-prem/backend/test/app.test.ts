@@ -278,3 +278,20 @@ describe('animals', () => {
     });
   });
 });
+
+describe('legacy routes of frontends from before animals', () => {
+  it('serve the first animal of the caller', async () => {
+    const { app, auth, as } = setup();
+    await request(app).post('/api/entries/prepared').set(auth)
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
+    const list = await request(app).get('/api/entries?tzOffsetMinutes=0').set(auth).expect(200);
+    expect(list.body).toEqual([expect.objectContaining({ description: 'Wet', role: 'prepared' })]);
+    await request(app).get('/api/summary?tzOffsetMinutes=0').set(auth).expect(200);
+    await request(app).get('/api/labels?type=FOOD').set(auth).expect(200);
+    await request(app).delete('/api/entries/prepared/id-1').set(auth).expect(204);
+    // The same entries are visible through the animal-scoped route.
+    expect((await request(app).get(`${base}/entries`).set(auth)).body).toEqual([]);
+    // Somebody without an animal gets a 404 rather than anybody else's data.
+    await request(app).get('/api/entries').set(as('token-stranger')).expect(404);
+  });
+});
