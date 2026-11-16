@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { createApp } from './app';
-import { createPool, migrate } from './db';
+import { createPool, legacyAnimalFromEnv, migrate } from './db';
 import { createPgRepository } from './pgRepository';
+import { createPgAnimalRepository } from './pgAnimalRepository';
 import { createRemoteKeys, createTokenVerifier } from './auth/tokenVerifier';
 
 function requireEnv(name: string): string {
@@ -16,7 +17,7 @@ const port = Number(process.env.PORT ?? 3001);
 const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : undefined;
 
 const pool = createPool(requireEnv('DATABASE_URL'));
-await migrate(pool);
+await migrate(pool, legacyAnimalFromEnv(process.env));
 
 const verifyToken = createTokenVerifier({
   issuer: requireEnv('KEYCLOAK_ISSUER_URL'),
@@ -24,7 +25,12 @@ const verifyToken = createTokenVerifier({
   keys: createRemoteKeys(requireEnv('KEYCLOAK_JWKS_URL')),
 });
 
-const app = createApp({ repo: createPgRepository(pool), verifyToken, staticDir });
+const app = createApp({
+  repo: createPgRepository(pool),
+  animals: createPgAnimalRepository(pool),
+  verifyToken,
+  staticDir,
+});
 const server = app.listen(port, () => {
   console.log(`API listening on port ${port}${staticDir ? ` (serving frontend from ${staticDir})` : ''}`);
 });

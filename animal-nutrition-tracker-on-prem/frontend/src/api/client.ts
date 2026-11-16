@@ -50,11 +50,45 @@ export interface SnackAmount {
   pieceCount: number;
 }
 
+export type Species = 'cat' | 'dog' | 'other';
+export type MemberRole = 'owner' | 'member';
+export type MemberStatus = 'pending' | 'active';
+
+export interface Member {
+  email: string;
+  role: MemberRole;
+  status: MemberStatus;
+}
+
+/** An animal as the logged-in user sees it: their own role/status plus the people on it. */
+export interface Animal {
+  id: string;
+  name: string;
+  species: Species;
+  role: MemberRole;
+  status: MemberStatus;
+  members: Member[];
+}
+
 export interface SummaryRow {
   date: string;
   food: LabelAmount[];
   drink: LabelAmount[];
   snacks: SnackAmount[];
+}
+
+let selectedAnimalId: string | null = null;
+
+export function setSelectedAnimalId(id: string | null): void {
+  selectedAnimalId = id;
+}
+
+/** Prefixes a path with the animal that is currently selected. */
+function animalPath(path: string): string {
+  if (!selectedAnimalId) {
+    throw new Error('No animal selected');
+  }
+  return `/animals/${selectedAnimalId}${path}`;
 }
 
 async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {
@@ -81,26 +115,30 @@ async function request<T>(path: string, options: RequestInit = {}, isRetry = fal
   return response.json() as Promise<T>;
 }
 
+export function getAnimals(): Promise<Animal[]> {
+  return request<Animal[]>('/animals');
+}
+
 export function getEntries(date?: string): Promise<Entry[]> {
   const params = new URLSearchParams();
   if (date) {
     params.set('date', date);
   }
   params.set('tzOffsetMinutes', String(new Date().getTimezoneOffset()));
-  return request<Entry[]>(`/entries?${params.toString()}`);
+  return request<Entry[]>(animalPath(`/entries?${params.toString()}`));
 }
 
 export function getSummary(): Promise<SummaryRow[]> {
   const params = new URLSearchParams({ tzOffsetMinutes: String(new Date().getTimezoneOffset()) });
-  return request<SummaryRow[]>(`/summary?${params.toString()}`);
+  return request<SummaryRow[]>(animalPath(`/summary?${params.toString()}`));
 }
 
 export function getLabels(type: EntryType): Promise<string[]> {
-  return request<string[]>(`/labels?type=${type}`);
+  return request<string[]>(animalPath(`/labels?type=${type}`));
 }
 
 export function createEntry(role: Role, payload: EntryPayload): Promise<Entry> {
-  return request<Entry>(`/entries/${role}`, {
+  return request<Entry>(animalPath(`/entries/${role}`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -108,7 +146,7 @@ export function createEntry(role: Role, payload: EntryPayload): Promise<Entry> {
 }
 
 export function updateEntry(role: Role, id: string, payload: EntryPayload): Promise<Entry> {
-  return request<Entry>(`/entries/${role}/${id}`, {
+  return request<Entry>(animalPath(`/entries/${role}/${id}`), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -116,5 +154,5 @@ export function updateEntry(role: Role, id: string, payload: EntryPayload): Prom
 }
 
 export function deleteEntry(role: Role, id: string): Promise<void> {
-  return request<void>(`/entries/${role}/${id}`, { method: 'DELETE' });
+  return request<void>(animalPath(`/entries/${role}/${id}`), { method: 'DELETE' });
 }

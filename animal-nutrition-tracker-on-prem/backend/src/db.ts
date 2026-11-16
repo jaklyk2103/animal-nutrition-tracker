@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
 // Return DATE columns as plain 'YYYY-MM-DD' strings instead of JS Dates.
@@ -17,16 +18,102 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 CREATE INDEX IF NOT EXISTS entries_logged_at_idx ON entries (logged_at DESC);
 CREATE INDEX IF NOT EXISTS entries_label_idx ON entries (type, description, logged_at DESC);
+
+CREATE TABLE IF NOT EXISTS animals (
+  id          text PRIMARY KEY,
+  name        text NOT NULL,
+  species     text NOT NULL DEFAULT 'cat',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS animal_members (
+  animal_id   text NOT NULL REFERENCES animals (id) ON DELETE CASCADE,
+  email       text NOT NULL,
+  user_sub    text,
+  role        text NOT NULL CHECK (role IN ('owner', 'member')),
+  status      text NOT NULL CHECK (status IN ('pending', 'active')),
+  invited_by  text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (animal_id, email)
+);
+CREATE INDEX IF NOT EXISTS animal_members_sub_idx ON animal_members (user_sub);
+
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS animal_id text REFERENCES animals (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS entries_animal_logged_at_idx ON entries (animal_id, logged_at DESC);
+CREATE INDEX IF NOT EXISTS entries_animal_label_idx ON entries (animal_id, type, description, logged_at DESC);
 `;
+
+/** Describes the animal that entries logged before the app supported several animals belong to. */
+export interface LegacyAnimal {
+  name: string;
+  ownerEmail: string;
+  memberEmails: string[];
+}
+
+export function legacyAnimalFromEnv(env: NodeJS.ProcessEnv): LegacyAnimal | undefined {
+  const name = env.LEGACY_ANIMAL_NAME?.trim();
+  const ownerEmail = env.LEGACY_OWNER_EMAIL?.trim().toLowerCase();
+  if (!name || !ownerEmail) return undefined;
+  const memberEmails = (env.LEGACY_MEMBER_EMAILS ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email !== '' && email !== ownerEmail);
+  return { name, ownerEmail, memberEmails };
+}
 
 export function createPool(connectionString: string): pg.Pool {
   return new pg.Pool({ connectionString });
 }
 
-export async function migrate(pool: pg.Pool, attempts = 30, delayMs = 1000): Promise<void> {
+/** Moves entries without an animal onto the legacy animal, then makes the column mandatory. */
+export async function adoptLegacyEntries(pool: pg.Pool, legacy?: LegacyAnimal): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ orphans: string }>(
+      'SELECT count(*) AS orphans FROM entries WHERE animal_id IS NULL'
+    );
+    if (Number(rows[0].orphans) > 0) {
+      if (!legacy) {
+        throw new Error(
+          'Entries without an animal exist. Set LEGACY_ANIMAL_NAME and LEGACY_OWNER_EMAIL (and optionally ' +
+            'LEGACY_MEMBER_EMAILS) so they can be assigned to it.'
+        );
+      }
+      const animalId = randomUUID();
+      await client.query(`INSERT INTO animals (id, name, species) VALUES ($1, $2, 'cat')`, [animalId, legacy.name]);
+      await client.query(
+        `INSERT INTO animal_members (animal_id, email, role, status) VALUES ($1, $2, 'owner', 'active')`,
+        [animalId, legacy.ownerEmail]
+      );
+      for (const email of legacy.memberEmails) {
+        await client.query(
+          `INSERT INTO animal_members (animal_id, email, role, status, invited_by)
+           VALUES ($1, $2, 'member', 'active', $3)`,
+          [animalId, email, legacy.ownerEmail]
+        );
+      }
+      await client.query('UPDATE entries SET animal_id = $1 WHERE animal_id IS NULL', [animalId]);
+    }
+    await client.query('ALTER TABLE entries ALTER COLUMN animal_id SET NOT NULL');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function migrate(
+  pool: pg.Pool,
+  legacy?: LegacyAnimal,
+  attempts = 30,
+  delayMs = 1000
+): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       await pool.query(SCHEMA);
+      await adoptLegacyEntries(pool, legacy);
       return;
     } catch (error) {
       if (attempt >= attempts) throw error;

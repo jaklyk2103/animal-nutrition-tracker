@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
   getEntries,
   getSummary,
@@ -9,6 +9,7 @@ import {
   localDateString,
   localTimeString,
   combineLocalDateAndTime,
+  setSelectedAnimalId,
 } from '../src/api/client';
 import { getAccessToken, logout } from '../src/auth/keycloak';
 
@@ -58,6 +59,10 @@ describe('combineLocalDateAndTime', () => {
 });
 
 describe('api client', () => {
+  beforeEach(() => {
+    setSelectedAnimalId('animal-1');
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -156,7 +161,7 @@ describe('api client', () => {
     })) as unknown as typeof fetch;
     await expect(
       createEntry('consumed', { type: 'FOOD', description: 'x', nettoWeightGrams: 1 })
-    ).rejects.toThrow('Request to /entries/consumed failed with status 500');
+    ).rejects.toThrow('Request to /animals/animal-1/entries/consumed failed with status 500');
   });
 });
 

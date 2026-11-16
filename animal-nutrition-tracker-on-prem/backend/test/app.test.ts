@@ -2,45 +2,58 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createMemoryRepository } from './helpers/memoryRepository';
+import { createMemoryAnimalRepository } from './helpers/memoryAnimalRepository';
 
-const TOKEN = 'valid-token';
 const NOW = new Date('2026-03-10T12:00:00.000Z');
+const USERS: Record<string, { sub: string; preferred_username: string; email: string }> = {
+  'token-owner': { sub: 'user-1', preferred_username: 'owner', email: 'Owner@Example.com' },
+  'token-guest': { sub: 'user-2', preferred_username: 'guest', email: 'guest@example.com' },
+  'token-stranger': { sub: 'user-3', preferred_username: 'stranger', email: 'stranger@example.com' },
+};
+const TOKEN = 'token-owner';
+const ANIMAL = 'animal-1';
+const base = `/api/animals/${ANIMAL}`;
 
 function setup() {
   const repo = createMemoryRepository();
+  const animals = createMemoryAnimalRepository();
+  animals.animals.push({ id: ANIMAL, name: 'Daisy', species: 'cat' });
+  animals.members.push({ animalId: ANIMAL, email: 'owner@example.com', sub: 'user-1', role: 'owner', status: 'active' });
   let counter = 0;
   const app = createApp({
     repo,
+    animals,
     verifyToken: async (token) => {
-      if (token !== TOKEN) throw new Error('invalid token');
-      return { sub: 'user-1', preferred_username: 'jakub' };
+      const user = USERS[token];
+      if (!user) throw new Error('invalid token');
+      return user;
     },
     now: () => NOW,
     idGenerator: () => `id-${++counter}`,
   });
-  const auth = { Authorization: `Bearer ${TOKEN}` };
-  return { app, repo, auth };
+  const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+  return { app, repo, animals, auth: as(TOKEN), as };
 }
 
 describe('auth', () => {
   it('rejects requests without a token', async () => {
     const { app } = setup();
-    await request(app).get('/api/entries').expect(401);
+    await request(app).get(`${base}/entries`).expect(401);
   });
 
   it('rejects a token the verifier does not accept', async () => {
     const { app } = setup();
-    await request(app).get('/api/entries').set('Authorization', 'Bearer forged').expect(401);
+    await request(app).get(`${base}/entries`).set('Authorization', 'Bearer forged').expect(401);
   });
 
   it('rejects a malformed authorization header', async () => {
     const { app } = setup();
-    await request(app).get('/api/entries').set('Authorization', `Token ${TOKEN}`).expect(401);
+    await request(app).get(`${base}/entries`).set('Authorization', `Token ${TOKEN}`).expect(401);
   });
 
   it('accepts a token the verifier accepts', async () => {
     const { app, auth } = setup();
-    await request(app).get('/api/entries').set(auth).expect(200);
+    await request(app).get(`${base}/entries`).set(auth).expect(200);
   });
 
   it('exposes an unauthenticated health check', async () => {
@@ -55,12 +68,12 @@ describe('entries', () => {
     ctx = setup();
   });
 
-  const post = (role: string, body: object) => request(ctx.app).post(`/api/entries/${role}`).set(ctx.auth).send(body);
+  const post = (role: string, body: object) => request(ctx.app).post(`${base}/entries/${role}`).set(ctx.auth).send(body);
 
   it('creates and lists prepared entries for today', async () => {
     const created = await post('prepared', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
     expect(created.body).toMatchObject({ id: 'id-1', type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 });
-    const list = await request(ctx.app).get('/api/entries').set(ctx.auth).expect(200);
+    const list = await request(ctx.app).get(`${base}/entries`).set(ctx.auth).expect(200);
     expect(list.body).toEqual([expect.objectContaining({ id: 'id-1', role: 'prepared' })]);
   });
 
@@ -96,14 +109,14 @@ describe('entries', () => {
   it('updates and deletes entries, returning 404 for unknown ids', async () => {
     await post('prepared', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
     const patched = await request(ctx.app)
-      .patch('/api/entries/prepared/id-1')
+      .patch(`${base}/entries/prepared/id-1`)
       .set(ctx.auth)
       .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 90 })
       .expect(200);
     expect(patched.body.nettoWeightGrams).toBe(90);
-    await request(ctx.app).patch('/api/entries/prepared/missing').set(ctx.auth).send({}).expect(404);
-    await request(ctx.app).delete('/api/entries/prepared/id-1').set(ctx.auth).expect(204);
-    await request(ctx.app).delete('/api/entries/prepared/id-1').set(ctx.auth).expect(404);
+    await request(ctx.app).patch(`${base}/entries/prepared/missing`).set(ctx.auth).send({}).expect(404);
+    await request(ctx.app).delete(`${base}/entries/prepared/id-1`).set(ctx.auth).expect(204);
+    await request(ctx.app).delete(`${base}/entries/prepared/id-1`).set(ctx.auth).expect(404);
   });
 
   it('filters entries by date and timezone offset', async () => {
@@ -113,9 +126,9 @@ describe('entries', () => {
       nettoWeightGrams: 80,
       timestamp: '2026-03-09T23:30:00.000Z',
     }).expect(201);
-    const utc = await request(ctx.app).get('/api/entries?date=2026-03-09').set(ctx.auth);
+    const utc = await request(ctx.app).get(`${base}/entries?date=2026-03-09`).set(ctx.auth);
     expect(utc.body).toHaveLength(1);
-    const warsaw = await request(ctx.app).get('/api/entries?date=2026-03-10&tzOffsetMinutes=-60').set(ctx.auth);
+    const warsaw = await request(ctx.app).get(`${base}/entries?date=2026-03-10&tzOffsetMinutes=-60`).set(ctx.auth);
     expect(warsaw.body).toHaveLength(1);
   });
 
@@ -124,7 +137,7 @@ describe('entries', () => {
     await post('consumed', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 10 }).expect(201);
     await post('consumed', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 15 }).expect(201);
     await post('consumed', { type: 'SNACK', description: 'dentabite', pieceCount: 2 }).expect(201);
-    const res = await request(ctx.app).get('/api/summary').set(ctx.auth).expect(200);
+    const res = await request(ctx.app).get(`${base}/summary`).set(ctx.auth).expect(200);
     expect(res.body).toEqual([
       {
         date: '2026-03-10',
@@ -137,12 +150,131 @@ describe('entries', () => {
 
   it('lists recent labels and validates the type', async () => {
     await post('prepared', { type: 'DRINK', description: 'Water', nettoWeightGrams: 100 }).expect(201);
-    const res = await request(ctx.app).get('/api/labels?type=DRINK').set(ctx.auth).expect(200);
+    const res = await request(ctx.app).get(`${base}/labels?type=DRINK`).set(ctx.auth).expect(200);
     expect(res.body).toEqual(['Water']);
-    await request(ctx.app).get('/api/labels?type=X').set(ctx.auth).expect(400);
+    await request(ctx.app).get(`${base}/labels?type=X`).set(ctx.auth).expect(400);
   });
 
   it('returns 404 JSON for unknown API routes', async () => {
     await request(ctx.app).get('/api/unknown').set(ctx.auth).expect(404);
+  });
+});
+
+describe('animals', () => {
+  let ctx: ReturnType<typeof setup>;
+  beforeEach(() => {
+    ctx = setup();
+  });
+
+  const guest = () => ctx.as('token-guest');
+
+  it('lists only the animals the user belongs to', async () => {
+    const mine = await request(ctx.app).get('/api/animals').set(ctx.auth).expect(200);
+    expect(mine.body).toEqual([
+      {
+        id: ANIMAL,
+        name: 'Daisy',
+        species: 'cat',
+        role: 'owner',
+        status: 'active',
+        members: [{ email: 'owner@example.com', role: 'owner', status: 'active' }],
+      },
+    ]);
+    const theirs = await request(ctx.app).get('/api/animals').set(ctx.as('token-stranger')).expect(200);
+    expect(theirs.body).toEqual([]);
+  });
+
+  it('creates an animal owned by the caller', async () => {
+    const res = await request(ctx.app)
+      .post('/api/animals')
+      .set(ctx.auth)
+      .send({ name: ' Pepper ', species: 'dog' })
+      .expect(201);
+    expect(res.body).toMatchObject({ id: 'id-1', name: 'Pepper', species: 'dog', role: 'owner', status: 'active' });
+    await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: '' }).expect(400);
+    await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: 'X', species: 'dragon' }).expect(400);
+  });
+
+  it('hides animals and their entries from people without access', async () => {
+    await request(ctx.app).post(`${base}/entries/prepared`).set(ctx.auth)
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
+    await request(ctx.app).get(`${base}/entries`).set(ctx.as('token-stranger')).expect(404);
+    await request(ctx.app).get(`${base}/summary`).set(ctx.as('token-stranger')).expect(404);
+    await request(ctx.app).post(`${base}/entries/prepared`).set(ctx.as('token-stranger'))
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(404);
+    await request(ctx.app).delete(base).set(ctx.as('token-stranger')).expect(404);
+  });
+
+  it('keeps entries and labels separate per animal', async () => {
+    const other = await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: 'Pepper' }).expect(201);
+    await request(ctx.app).post(`${base}/entries/prepared`).set(ctx.auth)
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
+    const otherBase = `/api/animals/${other.body.id}`;
+    expect((await request(ctx.app).get(`${otherBase}/entries`).set(ctx.auth)).body).toEqual([]);
+    expect((await request(ctx.app).get(`${otherBase}/labels?type=FOOD`).set(ctx.auth)).body).toEqual([]);
+    await request(ctx.app).post(`${otherBase}/entries/consumed`).set(ctx.auth)
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 10 }).expect(400);
+    await request(ctx.app).patch(`${otherBase}/entries/prepared/id-2`).set(ctx.auth)
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 1 }).expect(404);
+  });
+
+  it('shares an animal through an invitation the guest has to accept', async () => {
+    await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: ' Guest@Example.com ' }).expect(201);
+    await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(409);
+    await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'nope' }).expect(400);
+
+    // Pending: the guest sees the invitation, but neither the entries nor the other people.
+    const pending = await request(ctx.app).get('/api/animals').set(guest()).expect(200);
+    expect(pending.body).toEqual([
+      { id: ANIMAL, name: 'Daisy', species: 'cat', role: 'member', status: 'pending', members: [] },
+    ]);
+    await request(ctx.app).get(`${base}/entries`).set(guest()).expect(404);
+
+    const accepted = await request(ctx.app).post(`${base}/accept`).set(guest()).expect(200);
+    expect(accepted.body.status).toBe('active');
+    expect(accepted.body.members).toHaveLength(2);
+    await request(ctx.app).get(`${base}/entries`).set(guest()).expect(200);
+    await request(ctx.app).post(`${base}/entries/prepared`).set(guest())
+      .send({ type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
+    await request(ctx.app).post(`${base}/accept`).set(guest()).expect(404);
+  });
+
+  it('lets an invitation be declined or cancelled', async () => {
+    await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(201);
+    await request(ctx.app).post(`${base}/decline`).set(guest()).expect(204);
+    expect((await request(ctx.app).get('/api/animals').set(guest())).body).toEqual([]);
+
+    await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(201);
+    await request(ctx.app).delete(`${base}/members/guest%40example.com`).set(ctx.auth).expect(204);
+    await request(ctx.app).post(`${base}/accept`).set(guest()).expect(404);
+  });
+
+  describe('with an active guest', () => {
+    beforeEach(async () => {
+      await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(201);
+      await request(ctx.app).post(`${base}/accept`).set(guest()).expect(200);
+    });
+
+    it('only lets the owner rename, delete and invite', async () => {
+      await request(ctx.app).patch(base).set(guest()).send({ name: 'Mine' }).expect(403);
+      await request(ctx.app).delete(base).set(guest()).expect(403);
+      await request(ctx.app).post(`${base}/members`).set(guest()).send({ email: 'x@example.com' }).expect(403);
+      const renamed = await request(ctx.app).patch(base).set(ctx.auth).send({ name: 'Daisy II' }).expect(200);
+      expect(renamed.body).toMatchObject({ name: 'Daisy II', species: 'cat' });
+    });
+
+    it('lets the guest leave but not remove others, and never removes the owner', async () => {
+      await request(ctx.app).delete(`${base}/members/owner%40example.com`).set(guest()).expect(403);
+      await request(ctx.app).delete(`${base}/members/owner%40example.com`).set(ctx.auth).expect(403);
+      await request(ctx.app).delete(`${base}/members/guest%40example.com`).set(guest()).expect(204);
+      await request(ctx.app).get(`${base}/entries`).set(guest()).expect(404);
+    });
+
+    it('lets the owner remove the guest and delete the animal with its entries', async () => {
+      await request(ctx.app).delete(`${base}/members/guest%40example.com`).set(ctx.auth).expect(204);
+      await request(ctx.app).get(`${base}/entries`).set(guest()).expect(404);
+      await request(ctx.app).delete(base).set(ctx.auth).expect(204);
+      await request(ctx.app).get(`${base}/entries`).set(ctx.auth).expect(404);
+    });
   });
 });

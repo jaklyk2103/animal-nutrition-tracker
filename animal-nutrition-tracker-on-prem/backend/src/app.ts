@@ -16,6 +16,15 @@ import {
   type Entry,
 } from './entries';
 import type { EntryRepository } from './repository';
+import type { AnimalRepository } from './animalRepository';
+import {
+  ConflictError,
+  ForbiddenError,
+  normalizeEmail,
+  validateAnimalPayload,
+  type AnimalView,
+  type Identity,
+} from './animals';
 import { createAuthMiddleware } from './auth/middleware';
 import type { VerifyToken } from './auth/tokenVerifier';
 
@@ -24,16 +33,17 @@ function parseTzOffsetMinutes(value: unknown): number {
   return Number.isInteger(parsed) && Math.abs(parsed) <= 1440 ? parsed : 0;
 }
 
-type AsyncHandler = (req: Request, res: Response) => Promise<void>;
+type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
 const handle =
   (fn: AsyncHandler) =>
   (req: Request, res: Response, next: NextFunction): void => {
-    fn(req, res).catch(next);
+    fn(req, res, next).catch(next);
   };
 
 export interface CreateAppOptions {
   repo: EntryRepository;
+  animals: AnimalRepository;
   /** Verifies a Keycloak access token and returns its claims; rejects when it is not valid. */
   verifyToken: VerifyToken;
   /** Directory with the built frontend; when set it is served at / with an SPA fallback. */
@@ -44,6 +54,7 @@ export interface CreateAppOptions {
 
 export function createApp({
   repo,
+  animals,
   verifyToken,
   staticDir,
   now = () => new Date(),
@@ -60,7 +71,138 @@ export function createApp({
   });
   api.use(createAuthMiddleware(verifyToken));
 
+  api.use(
+    handle(async (_req, res, next) => {
+      const { sub, email } = res.locals.claims as { sub: string; email?: string };
+      res.locals.identity = { sub, email: email?.toLowerCase() } satisfies Partial<Identity>;
+      if (email) await animals.linkUser({ sub, email });
+      next();
+    })
+  );
+
+  const identityOf = (res: Response): { sub: string; email?: string } => res.locals.identity;
+  const animalId = (req: Request): string => req.params.animalId as string;
+
+  async function viewFor(res: Response, id: string): Promise<AnimalView> {
+    const view = (await animals.listForUser(identityOf(res).sub)).find((a) => a.id === id);
+    if (!view) throw new NotFoundError(`No animal with id ${id}`);
+    return view;
+  }
+
+  /** Active members only; everybody else gets a 404 so that animal ids cannot be probed. */
+  const requireMember = handle(async (req, res, next) => {
+    const membership = await animals.membership(animalId(req), identityOf(res).sub);
+    if (membership?.status !== 'active') throw new NotFoundError(`No animal with id ${animalId(req)}`);
+    res.locals.role = membership.role;
+    next();
+  });
+
+  const requireOwner = (_req: Request, res: Response, next: NextFunction): void => {
+    if (res.locals.role !== 'owner') {
+      next(new ForbiddenError('only the owner of the animal can do this'));
+      return;
+    }
+    next();
+  };
+
   api.get(
+    '/animals',
+    handle(async (_req, res) => {
+      res.json(await animals.listForUser(identityOf(res).sub));
+    })
+  );
+
+  api.post(
+    '/animals',
+    handle(async (req, res) => {
+      const { sub, email } = identityOf(res);
+      if (!email) throw new ValidationError('your account has no email address, which is needed to own an animal');
+      const payload = validateAnimalPayload(req.body);
+      const created = await animals.create(idGenerator(), payload, { sub, email });
+      res.status(201).json(await viewFor(res, created.id));
+    })
+  );
+
+  api.post(
+    '/animals/:animalId/accept',
+    handle(async (req, res) => {
+      if (!(await animals.accept(animalId(req), identityOf(res).sub))) {
+        throw new NotFoundError('No pending invitation for this animal');
+      }
+      res.json(await viewFor(res, animalId(req)));
+    })
+  );
+
+  api.post(
+    '/animals/:animalId/decline',
+    handle(async (req, res) => {
+      const { sub, email } = identityOf(res);
+      const membership = await animals.membership(animalId(req), sub);
+      if (membership?.status !== 'pending' || !email) throw new NotFoundError('No pending invitation for this animal');
+      await animals.removeMember(animalId(req), email);
+      res.status(204).end();
+    })
+  );
+
+  const scoped = Router({ mergeParams: true });
+  scoped.use(requireMember);
+
+  scoped.get(
+    '/',
+    handle(async (req, res) => {
+      res.json(await viewFor(res, animalId(req)));
+    })
+  );
+
+  scoped.patch(
+    '/',
+    requireOwner,
+    handle(async (req, res) => {
+      const current = await viewFor(res, animalId(req));
+      const payload = validateAnimalPayload(req.body, current);
+      await animals.update(animalId(req), payload);
+      res.json(await viewFor(res, animalId(req)));
+    })
+  );
+
+  scoped.delete(
+    '/',
+    requireOwner,
+    handle(async (req, res) => {
+      await animals.delete(animalId(req));
+      res.status(204).end();
+    })
+  );
+
+  scoped.post(
+    '/members',
+    requireOwner,
+    handle(async (req, res) => {
+      const email = normalizeEmail(req.body?.email);
+      if (!(await animals.invite(animalId(req), email, identityOf(res).email ?? identityOf(res).sub))) {
+        throw new ConflictError('this person already has access or a pending invitation');
+      }
+      res.status(201).json(await viewFor(res, animalId(req)));
+    })
+  );
+
+  scoped.delete(
+    '/members/:email',
+    handle(async (req, res) => {
+      const email = normalizeEmail(req.params.email);
+      const view = await viewFor(res, animalId(req));
+      const target = view.members.find((m) => m.email === email);
+      if (!target) throw new NotFoundError('No such person on this animal');
+      if (target.role === 'owner') throw new ForbiddenError('the owner cannot be removed — delete the animal instead');
+      if (res.locals.role !== 'owner' && email !== identityOf(res).email) {
+        throw new ForbiddenError('only the owner can remove other people');
+      }
+      await animals.removeMember(animalId(req), email);
+      res.status(204).end();
+    })
+  );
+
+  scoped.get(
     '/entries',
     handle(async (req, res) => {
       const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes);
@@ -68,30 +210,30 @@ export function createApp({
       if (!isValidDayString(date)) {
         throw new ValidationError('date must be a YYYY-MM-DD date string');
       }
-      res.json(await repo.forDate(date, tzOffsetMinutes));
+      res.json(await repo.forDate(animalId(req), date, tzOffsetMinutes));
     })
   );
 
-  api.get(
+  scoped.get(
     '/summary',
     handle(async (req, res) => {
       const tzOffsetMinutes = parseTzOffsetMinutes(req.query.tzOffsetMinutes);
-      res.json(buildSummary(await repo.consumptionTotals(tzOffsetMinutes)));
+      res.json(buildSummary(await repo.consumptionTotals(animalId(req), tzOffsetMinutes)));
     })
   );
 
-  api.get(
+  scoped.get(
     '/labels',
     handle(async (req, res) => {
       const type = req.query.type;
       if (!isValidType(type)) {
         throw new ValidationError('type query param must be FOOD or DRINK');
       }
-      res.json(await repo.recentLabels(type, recentLabelCutoff(now())));
+      res.json(await repo.recentLabels(animalId(req), type, recentLabelCutoff(now())));
     })
   );
 
-  api.post(
+  scoped.post(
     '/entries/:role',
     handle(async (req, res) => {
       const { role } = req.params;
@@ -112,20 +254,20 @@ export function createApp({
         }
         day = req.body.day;
       }
-      const cleaned = await validateEntryPayload(role, req.body, repo, { now: now(), entryTimestamp: timestamp });
+      const cleaned = await validateEntryPayload(role, req.body, repo, { animalId: animalId(req), now: now(), entryTimestamp: timestamp });
       const entry: Entry = { id: idGenerator(), timestamp, ...(day !== undefined && { day }), ...cleaned };
-      res.status(201).json(await repo.insert(role, entry));
+      res.status(201).json(await repo.insert(animalId(req), role, entry));
     })
   );
 
-  api.patch(
+  scoped.patch(
     '/entries/:role/:id',
     handle(async (req, res) => {
       const { role, id } = req.params;
       if (!isValidRole(role)) {
         throw new ValidationError(`Unknown role: ${role}`);
       }
-      const existing = await repo.findById(role, id);
+      const existing = await repo.findById(animalId(req), role, id);
       if (!existing) {
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
@@ -137,11 +279,12 @@ export function createApp({
         timestampOverride = req.body.timestamp;
       }
       const cleaned = await validateEntryPayload(role, req.body, repo, {
+        animalId: animalId(req),
         existing,
         now: now(),
         entryTimestamp: timestampOverride ?? existing.timestamp,
       });
-      const updated = await repo.update(role, id, cleaned, timestampOverride);
+      const updated = await repo.update(animalId(req), role, id, cleaned, timestampOverride);
       if (!updated) {
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
@@ -149,19 +292,21 @@ export function createApp({
     })
   );
 
-  api.delete(
+  scoped.delete(
     '/entries/:role/:id',
     handle(async (req, res) => {
       const { role, id } = req.params;
       if (!isValidRole(role)) {
         throw new ValidationError(`Unknown role: ${role}`);
       }
-      if (!(await repo.delete(role, id))) {
+      if (!(await repo.delete(animalId(req), role, id))) {
         throw new NotFoundError(`No ${role} entry with id ${id}`);
       }
       res.status(204).end();
     })
   );
+
+  api.use('/animals/:animalId', scoped);
 
   api.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
@@ -192,6 +337,10 @@ export function createApp({
   app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ValidationError) {
       res.status(400).json({ error: error.message });
+    } else if (error instanceof ForbiddenError) {
+      res.status(403).json({ error: error.message });
+    } else if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message });
     } else if (error instanceof NotFoundError) {
       res.status(404).json({ error: error.message });
     } else if ((error as { type?: string }).type === 'entity.parse.failed') {

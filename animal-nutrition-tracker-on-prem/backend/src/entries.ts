@@ -99,7 +99,7 @@ export async function validateEntryPayload(
   role: string,
   payload: unknown,
   repo: EntryRepository,
-  options: { existing?: Entry; now?: Date; entryTimestamp?: string } = {}
+  options: { animalId: string; existing?: Entry; now?: Date; entryTimestamp?: string }
 ): Promise<EntryPayload> {
   if (!isValidRole(role)) {
     throw new ValidationError(`Unknown role: ${role}`);
@@ -147,7 +147,7 @@ export async function validateEntryPayload(
   }
 
   if (role === 'consumed' && options.existing?.description !== trimmedDescription) {
-    const labels = await repo.recentLabels(type, recentLabelCutoff(now));
+    const labels = await repo.recentLabels(options.animalId, type, recentLabelCutoff(now));
     if (!labels.includes(trimmedDescription)) {
       throw new ValidationError(`description must match a recently used ${type} label`);
     }
@@ -155,6 +155,7 @@ export async function validateEntryPayload(
 
   if (hasGross && role === 'consumed') {
     const predecessor = await repo.findChainPredecessor(
+      options.animalId,
       type,
       trimmedDescription,
       options.entryTimestamp ?? now.toISOString(),

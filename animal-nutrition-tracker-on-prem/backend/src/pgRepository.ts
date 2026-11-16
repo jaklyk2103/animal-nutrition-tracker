@@ -35,43 +35,43 @@ function toEntry(row: EntryRow): Entry {
 
 export function createPgRepository(pool: Pool): EntryRepository {
   return {
-    async findById(role, id) {
-      const { rows } = await pool.query<EntryRow>(`SELECT ${COLUMNS} FROM entries WHERE role = $1 AND id = $2`, [
-        role,
-        id,
-      ]);
+    async findById(animalId, role, id) {
+      const { rows } = await pool.query<EntryRow>(
+        `SELECT ${COLUMNS} FROM entries WHERE animal_id = $1 AND role = $2 AND id = $3`,
+        [animalId, role, id]
+      );
       return rows[0] && toEntry(rows[0]);
     },
 
-    async recentLabels(type, since) {
+    async recentLabels(animalId, type, since) {
       const { rows } = await pool.query<{ description: string }>(
-        `SELECT description FROM entries WHERE type = $1 AND logged_at >= $2
+        `SELECT description FROM entries WHERE animal_id = $1 AND type = $2 AND logged_at >= $3
          GROUP BY description ORDER BY MAX(logged_at) DESC`,
-        [type, since]
+        [animalId, type, since]
       );
       return rows.map((r) => r.description);
     },
 
-    async findChainPredecessor(type, description, before, excludeId) {
+    async findChainPredecessor(animalId, type, description, before, excludeId) {
       const { rows } = await pool.query<EntryRow>(
         `SELECT ${COLUMNS} FROM entries
-         WHERE type = $1 AND description = $2 AND gross_weight_grams IS NOT NULL
-           AND logged_at < $3 AND ($4::text IS NULL OR id <> $4::text)
+         WHERE animal_id = $1 AND type = $2 AND description = $3 AND gross_weight_grams IS NOT NULL
+           AND logged_at < $4 AND ($5::text IS NULL OR id <> $5::text)
          ORDER BY logged_at DESC LIMIT 1`,
-        [type, description, before, excludeId ?? null]
+        [animalId, type, description, before, excludeId ?? null]
       );
       return rows[0] && toEntry(rows[0]);
     },
 
-    async forDate(date, tzOffsetMinutes) {
+    async forDate(animalId, date, tzOffsetMinutes) {
       const { rows } = await pool.query<EntryRow>(
-        `SELECT ${COLUMNS} FROM entries WHERE ${EFFECTIVE_DAY} = $2::date ORDER BY logged_at DESC`,
-        [tzOffsetMinutes, date]
+        `SELECT ${COLUMNS} FROM entries WHERE animal_id = $3 AND ${EFFECTIVE_DAY} = $2::date ORDER BY logged_at DESC`,
+        [tzOffsetMinutes, date, animalId]
       );
       return rows.map((row): EntryWithRole => ({ ...toEntry(row), role: row.role }));
     },
 
-    async consumptionTotals(tzOffsetMinutes) {
+    async consumptionTotals(animalId, tzOffsetMinutes) {
       const { rows } = await pool.query<{
         date: string;
         type: EntryType;
@@ -81,8 +81,8 @@ export function createPgRepository(pool: Pool): EntryRepository {
       }>(
         `SELECT ${EFFECTIVE_DAY}::text AS date, type, description,
                 COALESCE(SUM(netto_weight_grams), 0) AS grams, COALESCE(SUM(piece_count), 0) AS piece_count
-         FROM entries WHERE role = 'consumed' GROUP BY 1, type, description`,
-        [tzOffsetMinutes]
+         FROM entries WHERE animal_id = $2 AND role = 'consumed' GROUP BY 1, type, description`,
+        [tzOffsetMinutes, animalId]
       );
       return rows.map((r): ConsumptionTotal => ({
         date: r.date,
@@ -93,11 +93,12 @@ export function createPgRepository(pool: Pool): EntryRepository {
       }));
     },
 
-    async insert(role, entry) {
+    async insert(animalId, role, entry) {
       await pool.query(
-        `INSERT INTO entries (id, role, type, description, netto_weight_grams, gross_weight_grams, piece_count, logged_at, day)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO entries (animal_id, id, role, type, description, netto_weight_grams, gross_weight_grams, piece_count, logged_at, day)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
+          animalId,
           entry.id,
           role,
           entry.type,
@@ -112,12 +113,13 @@ export function createPgRepository(pool: Pool): EntryRepository {
       return entry;
     },
 
-    async update(role, id, payload: EntryPayload, timestamp) {
+    async update(animalId, role, id, payload: EntryPayload, timestamp) {
       const { rows } = await pool.query<EntryRow>(
-        `UPDATE entries SET type = $3, description = $4, netto_weight_grams = $5, gross_weight_grams = $6,
-                piece_count = $7, logged_at = COALESCE($8::timestamptz, logged_at)
-         WHERE role = $1 AND id = $2 RETURNING ${COLUMNS}`,
+        `UPDATE entries SET type = $4, description = $5, netto_weight_grams = $6, gross_weight_grams = $7,
+                piece_count = $8, logged_at = COALESCE($9::timestamptz, logged_at)
+         WHERE animal_id = $1 AND role = $2 AND id = $3 RETURNING ${COLUMNS}`,
         [
+          animalId,
           role,
           id,
           payload.type,
@@ -131,8 +133,12 @@ export function createPgRepository(pool: Pool): EntryRepository {
       return rows[0] && toEntry(rows[0]);
     },
 
-    async delete(role, id) {
-      const result = await pool.query('DELETE FROM entries WHERE role = $1 AND id = $2', [role, id]);
+    async delete(animalId, role, id) {
+      const result = await pool.query('DELETE FROM entries WHERE animal_id = $1 AND role = $2 AND id = $3', [
+        animalId,
+        role,
+        id,
+      ]);
       return (result.rowCount ?? 0) > 0;
     },
   };

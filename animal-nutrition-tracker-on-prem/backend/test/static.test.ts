@@ -5,11 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createMemoryRepository } from './helpers/memoryRepository';
+import { createMemoryAnimalRepository } from './helpers/memoryAnimalRepository';
 
 describe('static frontend serving', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-'));
   const app = createApp({
     repo: createMemoryRepository(),
+    animals: createMemoryAnimalRepository(),
     verifyToken: async () => {
       throw new Error('invalid token');
     },

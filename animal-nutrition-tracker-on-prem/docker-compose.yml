@@ -73,6 +73,9 @@ services:
       KEYCLOAK_ISSUER_URL: ${AUTH_PUBLIC_URL}/realms/animal-nutrition-tracker
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/animal-nutrition-tracker/protocol/openid-connect/certs
       KEYCLOAK_CLIENT_ID: animal-nutrition-tracker-frontend
+      LEGACY_ANIMAL_NAME: ${LEGACY_ANIMAL_NAME:-}
+      LEGACY_OWNER_EMAIL: ${LEGACY_OWNER_EMAIL:-}
+      LEGACY_MEMBER_EMAILS: ${LEGACY_MEMBER_EMAILS:-}
     expose:
       - '3000'
     networks:
