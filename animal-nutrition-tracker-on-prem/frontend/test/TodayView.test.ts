@@ -81,7 +81,7 @@ describe('TodayView', () => {
     });
     await nextTick();
 
-    expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="day-summary-stat-skeleton"]').exists()).toBe(true);
     expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(3);
 
     summaryDeferred.resolve([
@@ -89,8 +89,8 @@ describe('TodayView', () => {
     ]);
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Dry food');
+    expect(wrapper.find('[data-testid="day-summary-stat-skeleton"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('123 kcal');
     expect(wrapper.findAll('[data-testid="entry-row-skeleton"]')).toHaveLength(3);
 
     entriesDeferred.resolve([]);
@@ -208,11 +208,11 @@ describe('TodayView', () => {
       global: { stubs: { RouterLink: RouterLinkStub } },
     });
     await flushPromises();
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Dry food');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('123 kcal');
 
     await finishDayViaConfirmation(wrapper);
 
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Wet food');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('70 kcal');
   });
 
   it('sends tomorrow as the entry day while the day is finished', async () => {
@@ -281,9 +281,9 @@ describe('TodayView', () => {
       global: { stubs: { RouterLink: RouterLinkStub } },
     });
     await flushPromises();
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
 
-    expect(wrapper.find('[data-testid="day-summary-nutrition"]').text()).toContain('Calories: 12 kcal');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('12 kcal');
+    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('2');
   });
 
   it('submits a consumed snack entry with a pieceCount payload', async () => {

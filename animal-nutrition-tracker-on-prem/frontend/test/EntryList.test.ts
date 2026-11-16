@@ -36,7 +36,6 @@ describe('EntryList', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].text()).toContain(localTimeString(new Date(entries[0].timestamp)));
     expect(rows[0].text()).toContain('Prepared');
-    expect(rows[0].text()).toContain('Food');
     expect(rows[0].text()).toContain('Dry food');
     expect(rows[0].text()).toContain('50g');
     expect(rows[1].text()).toContain(localTimeString(new Date(entries[1].timestamp)));
@@ -204,7 +203,6 @@ describe('EntryList', () => {
 
     const rows = wrapper.findAll('[data-testid="entry-row"]');
     expect(rows[0].text()).toContain('Przygotowane');
-    expect(rows[0].text()).toContain('Jedzenie');
   });
 
   it('renders 3 skeleton rows and no real rows when loading is true', () => {
@@ -234,7 +232,6 @@ describe('EntryList', () => {
     it('shows the piece count instead of grams, and the Snack type label', () => {
       const wrapper = mount(EntryList, { props: { entries: snackEntries } });
       const row = wrapper.find('[data-testid="entry-row"]');
-      expect(row.text()).toContain('Snack');
       expect(row.text()).toContain('wątrobka');
       expect(row.text()).toContain('1.5');
       expect(row.text()).not.toMatch(/1\.5g/);

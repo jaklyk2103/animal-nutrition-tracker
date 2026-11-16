@@ -2,147 +2,125 @@ import { describe, it, expect } from 'vitest';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import DaySummary from '../src/components/DaySummary.vue';
 
+const global = { stubs: { RouterLink: RouterLinkStub } };
+const toggle = '[data-testid="day-summary-totals-toggle"]';
+const dry = (grams: number) => ({ description: 'Sucha karma', grams });
+
 describe('DaySummary', () => {
-  it('renders label/amount lines for both food and drink', () => {
+  it('shows calories, fluids and snack count as stats', () => {
     const wrapper = mount(DaySummary, {
       props: {
-        food: [
-          { description: 'Dry food', grams: 35 },
-          { description: 'Wet food', grams: 70 },
+        food: [dry(100)],
+        drink: [{ description: 'Woda', grams: 50 }],
+        snacks: [
+          { description: 'wątrobka', pieceCount: 2 },
+          { description: 'dentabite', pieceCount: 1 },
         ],
-        drink: [{ description: 'Water', grams: 120 }],
       },
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      global,
     });
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Dry food — 35g');
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Wet food — 70g');
-    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('Water — 120g');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('Calories');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('kcal');
+    expect(wrapper.find('[data-testid="day-summary-fluids"]').text()).toContain('56 ml');
+    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('3');
   });
 
-  it('shows "None logged" for an empty type', () => {
+  it('folds snack kcal into the calories stat', () => {
     const wrapper = mount(DaySummary, {
-      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [] },
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { food: [dry(100)], snacks: [{ description: 'wątrobka', pieceCount: 2 }] },
+      global,
     });
-    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('None logged');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('362 kcal');
   });
 
-  it('renders the whole card as a link to the day detail page when date is provided', () => {
-    const wrapper = mount(DaySummary, {
-      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [], date: '2026-07-28' },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    const card = wrapper.find('[data-testid="day-summary"]');
-    const link = wrapper.findComponent(RouterLinkStub);
-    expect(link.exists()).toBe(true);
-    expect(link.attributes('data-testid')).toBe('day-summary');
+  it('shows zeros instead of "None logged" when nothing is logged', () => {
+    const wrapper = mount(DaySummary, { global });
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('0 kcal');
+    expect(wrapper.find('[data-testid="day-summary-fluids"]').text()).toContain('0 ml');
+    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('0');
+  });
+
+  it('renders a link to the day detail page only when a date is provided', () => {
+    const withDate = mount(DaySummary, { props: { date: '2026-07-28' }, global });
+    const link = withDate.findComponent(RouterLinkStub);
+    expect(link.attributes('data-testid')).toBe('day-summary-date-link');
     expect(link.props('to')).toEqual({ name: 'day-detail', params: { date: '2026-07-28' } });
-    expect(card.text()).toContain('2026-07-28');
-    expect(card.text()).toContain('Dry food');
+    expect(withDate.text()).toContain('2026-07-28');
+
+    const withoutDate = mount(DaySummary, { global });
+    expect(withoutDate.findComponent(RouterLinkStub).exists()).toBe(false);
   });
 
-  it('renders the card as a plain element without a link when date is omitted', () => {
-    const wrapper = mount(DaySummary, {
-      props: { food: [], drink: [] },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary"]').exists()).toBe(true);
-    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
+  it('renders skeleton stats instead of values while loading', () => {
+    const wrapper = mount(DaySummary, { props: { loading: true, showTotals: true }, global });
+    expect(wrapper.findAll('[data-testid="day-summary-stat-skeleton"]')).toHaveLength(3);
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('Calories');
+    expect(wrapper.find('[data-testid="day-summary-calories"]').text()).not.toContain('kcal');
+    expect(wrapper.find('button').exists()).toBe(false);
   });
 
-  it('defaults food and drink to empty arrays when omitted', () => {
-    const wrapper = mount(DaySummary, {
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('None logged');
-    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('None logged');
+  it('renders real values, not skeletons, when loading is false (default)', () => {
+    const wrapper = mount(DaySummary, { props: { food: [dry(10)] }, global });
+    expect(wrapper.find('[data-testid="day-summary-stat-skeleton"]').exists()).toBe(false);
   });
 
-  it('renders skeleton placeholders instead of food/drink lines when loading is true', () => {
-    const wrapper = mount(DaySummary, {
-      props: { loading: true },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Food');
-    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('Drink');
-    expect(wrapper.findAll('[data-testid="day-summary-food-skeleton"]')).toHaveLength(2);
-    expect(wrapper.findAll('[data-testid="day-summary-drink-skeleton"]')).toHaveLength(2);
-    expect(wrapper.text()).not.toContain('None logged');
+  it('is not expandable when showTotals is not set', () => {
+    const wrapper = mount(DaySummary, { props: { food: [dry(10)] }, global });
+    expect(wrapper.find('button').exists()).toBe(false);
   });
 
-  it('does not render a date skeleton when loading is true and no date is provided', () => {
-    const wrapper = mount(DaySummary, {
-      props: { loading: true },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-date-skeleton"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="day-summary-date-link"]').exists()).toBe(false);
+  it('is not expandable when there is nothing logged', () => {
+    const wrapper = mount(DaySummary, { props: { showTotals: true }, global });
+    expect(wrapper.find('button').exists()).toBe(false);
   });
 
-  it('renders real content, not skeletons, when loading is false (default)', () => {
+  it('is expandable when only snacks are logged', () => {
     const wrapper = mount(DaySummary, {
-      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [] },
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { snacks: [{ description: 'wątrobka', pieceCount: 1 }], showTotals: true },
+      global,
     });
-    expect(wrapper.find('[data-testid="day-summary-food-skeleton"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="day-summary-drink-skeleton"]').exists()).toBe(false);
+    expect(wrapper.find(toggle).element.tagName).toBe('BUTTON');
   });
 
-  it('does not render the totals toggle when showTotals is not set', () => {
-    const wrapper = mount(DaySummary, {
-      props: { food: [{ description: 'Dry food', grams: 10 }], drink: [] },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(false);
-  });
-
-  it('does not render the totals toggle when there are no entries', () => {
-    const wrapper = mount(DaySummary, {
-      props: { food: [], drink: [], showTotals: true },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(false);
-  });
-
-  it('renders the totals toggle when only snacks are logged', () => {
-    const wrapper = mount(DaySummary, {
-      props: { food: [], drink: [], snacks: [{ description: 'wątrobka', pieceCount: 1 }], showTotals: true },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    expect(wrapper.find('[data-testid="day-summary-totals-toggle"]').exists()).toBe(true);
-  });
-
-  it('keeps the totals section collapsed until the toggle is clicked', async () => {
-    const wrapper = mount(DaySummary, {
-      props: {
-        food: [{ description: 'Sucha karma', grams: 50 }],
-        drink: [],
-        showTotals: true,
-      },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
+  it('keeps the details collapsed until the stats are clicked, and exposes the state', async () => {
+    const wrapper = mount(DaySummary, { props: { food: [dry(50)], showTotals: true }, global });
     expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(false);
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    expect(wrapper.find(toggle).attributes('aria-expanded')).toBe('false');
+
+    await wrapper.find(toggle).trigger('click');
     expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(true);
+    expect(wrapper.find(toggle).attributes('aria-expanded')).toBe('true');
   });
 
-  it('collapses the totals section when clicking anywhere in the expanded body, not just the toggle', async () => {
-    const wrapper = mount(DaySummary, {
-      props: {
-        food: [{ description: 'Sucha karma', grams: 50 }],
-        drink: [],
-        showTotals: true,
-      },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-    expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(true);
-
+  it('collapses again when the expanded details are clicked', async () => {
+    const wrapper = mount(DaySummary, { props: { food: [dry(50)], showTotals: true }, global });
+    await wrapper.find(toggle).trigger('click');
     await wrapper.find('[data-testid="day-summary-totals"]').trigger('click');
     expect(wrapper.find('[data-testid="day-summary-totals"]').exists()).toBe(false);
   });
 
-  it('groups entries by keyword and sums their grams', async () => {
+  it('lists the amount per label for food and drink when expanded', async () => {
+    const wrapper = mount(DaySummary, {
+      props: {
+        food: [dry(35), { description: 'Wet food', grams: 70 }],
+        drink: [{ description: 'Water', grams: 120 }],
+        showTotals: true,
+      },
+      global,
+    });
+    await wrapper.find(toggle).trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Sucha karma — 35g');
+    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Wet food — 70g');
+    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('Water — 120g');
+  });
+
+  it('shows "None logged" for an empty type when expanded', async () => {
+    const wrapper = mount(DaySummary, { props: { food: [dry(10)], drink: [], showTotals: true }, global });
+    await wrapper.find(toggle).trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-drink"]').text()).toContain('None logged');
+  });
+
+  it('groups entries by keyword and sums their grams in the category totals', async () => {
     const wrapper = mount(DaySummary, {
       props: {
         food: [
@@ -157,9 +135,9 @@ describe('DaySummary', () => {
         ],
         showTotals: true,
       },
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      global,
     });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
+    await wrapper.find(toggle).trigger('click');
 
     const foodTotals = wrapper.find('[data-testid="day-summary-totals-food"]').text();
     expect(foodTotals).toContain('Dry food — 50g');
@@ -173,68 +151,24 @@ describe('DaySummary', () => {
     expect(drinkTotals).toContain('Bone broth — 25g');
   });
 
-  it('shows a calories and fluids summary at the bottom of the expanded totals', async () => {
-    const wrapper = mount(DaySummary, {
-      props: {
-        food: [{ description: 'Sucha karma', grams: 100 }],
-        drink: [{ description: 'Woda', grams: 50 }],
-        showTotals: true,
-      },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-
-    const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
-    expect(nutrition).toContain('Calories: 350 kcal');
-    expect(nutrition).toContain('Fluids: 56 ml');
-  });
-
-  it('folds snack kcal into the calories total', async () => {
-    const wrapper = mount(DaySummary, {
-      props: {
-        food: [{ description: 'Sucha karma', grams: 100 }],
-        drink: [],
-        snacks: [{ description: 'wątrobka', pieceCount: 2 }],
-        showTotals: true,
-      },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-
-    const nutrition = wrapper.find('[data-testid="day-summary-nutrition"]').text();
-    expect(nutrition).toContain('Calories: 362 kcal');
-  });
-
   it('shows a Snacks — Xkcal row in the food totals when snacks are logged', async () => {
     const wrapper = mount(DaySummary, {
       props: {
-        food: [],
-        drink: [],
         snacks: [
           { description: 'wątrobka', pieceCount: 1 },
           { description: 'dentabite', pieceCount: 3 },
         ],
         showTotals: true,
       },
-      global: { stubs: { RouterLink: RouterLinkStub } },
+      global,
     });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-
-    const foodTotals = wrapper.find('[data-testid="day-summary-totals-food"]').text();
-    expect(foodTotals).toContain('Snacks — 12kcal');
+    await wrapper.find(toggle).trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-totals-food"]').text()).toContain('Snacks — 12kcal');
   });
 
   it('does not show a snacks row in the food totals when no snacks are logged', async () => {
-    const wrapper = mount(DaySummary, {
-      props: {
-        food: [{ description: 'Sucha karma', grams: 100 }],
-        drink: [],
-        showTotals: true,
-      },
-      global: { stubs: { RouterLink: RouterLinkStub } },
-    });
-    await wrapper.find('[data-testid="day-summary-totals-toggle"]').trigger('click');
-
+    const wrapper = mount(DaySummary, { props: { food: [dry(100)], showTotals: true }, global });
+    await wrapper.find(toggle).trigger('click');
     expect(wrapper.find('[data-testid="day-summary-totals-food"]').text()).not.toContain('Snacks');
   });
 });

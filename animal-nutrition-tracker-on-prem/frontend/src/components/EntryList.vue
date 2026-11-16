@@ -94,7 +94,7 @@ function saveEdit(entry: ListEntry) {
 </script>
 
 <template>
-  <ul class="space-y-2" data-testid="entry-list">
+  <ul class="space-y-1.5" data-testid="entry-list">
     <template v-if="loading">
       <li
         v-for="n in 3"
@@ -113,7 +113,7 @@ function saveEdit(entry: ListEntry) {
       v-for="entry in entries"
       :key="entry.id"
       data-testid="entry-row"
-      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm"
     >
       <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
         <label class="text-xs text-slate-600">
@@ -162,18 +162,23 @@ function saveEdit(entry: ListEntry) {
         </button>
       </div>
       <div v-else class="flex items-center justify-between">
-        <div class="flex flex-wrap gap-x-2 text-slate-700">
-          <span class="text-slate-400">{{ localTimeString(new Date(entry.timestamp)) }}</span>
-          <span class="font-medium">{{ roleLabel(entry.role) }}</span>
-          <span>{{ typeLabel(entry.type) }}</span>
-          <span>{{ entry.description }}</span>
-          <span v-if="entry.pieceCount !== undefined">{{ entry.pieceCount }} {{ strings.units.pieces }}</span>
-          <span v-if="entry.nettoWeightGrams !== undefined"
-            >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
-          >
-          <span v-if="entry.grossWeightGrams !== undefined" class="text-slate-400">
-            ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
+        <div class="flex min-w-0 flex-1 items-baseline gap-2 pr-2">
+          <span class="shrink-0 text-xs tabular-nums text-slate-500">{{ localTimeString(new Date(entry.timestamp)) }}</span>
+          <span class="min-w-0 truncate text-slate-800">
+            <span class="font-medium">{{ entry.description }}</span>
+            <span v-if="entry.pieceCount !== undefined" class="ml-1">{{ entry.pieceCount }} {{ strings.units.pieces }}</span>
+            <span v-if="entry.nettoWeightGrams !== undefined" class="ml-1"
+              >{{ entry.nettoWeightGrams }}{{ strings.units.grams }}</span
+            >
+            <span v-if="entry.grossWeightGrams !== undefined" class="ml-1 text-slate-500">
+              ({{ strings.form.grossPrefix }} {{ entry.grossWeightGrams }}{{ strings.units.grams }})
+            </span>
           </span>
+          <span
+            class="shrink-0 rounded-full px-2 text-[11px] font-medium"
+            :class="entry.role === 'consumed' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'"
+            >{{ roleLabel(entry.role) }}</span
+          >
         </div>
         <div
           v-if="confirmingDeleteId === entry.id"
