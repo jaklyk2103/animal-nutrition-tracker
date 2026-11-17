@@ -9,6 +9,6 @@ const activeRouteName = computed(() => String(route.name ?? ''));
 
 <template>
   <AppShell :active-route-name="activeRouteName">
-    <router-view />
+    <router-view :key="String(route.params.animalId ?? '')" />
   </AppShell>
 </template>

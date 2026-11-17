@@ -3,6 +3,13 @@ import {
   getEntries,
   getSummary,
   getLabels,
+  createAnimal,
+  updateAnimal,
+  deleteAnimal,
+  inviteMember,
+  removeMember,
+  acceptInvitation,
+  declineInvitation,
   createEntry,
   updateEntry,
   deleteEntry,
@@ -198,5 +205,56 @@ describe('api client authentication', () => {
     global.fetch = vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })) as unknown as typeof fetch;
     await expect(getEntries()).rejects.toThrow();
     expect(logout).toHaveBeenCalled();
+  });
+});
+
+describe('animal management calls', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('createAnimal POSTs the payload to /animals', async () => {
+    mockFetchOnce({ id: 'a1' }, { status: 201 });
+    await createAnimal({ name: 'Daisy', species: 'cat' });
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/animals$/),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Daisy', species: 'cat' }) })
+    );
+  });
+
+  it('inviteMember POSTs the email to the animal members', async () => {
+    mockFetchOnce({ id: 'a1' }, { status: 201 });
+    await inviteMember('a1', 'x@y.z');
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/animals\/a1\/members$/),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ email: 'x@y.z' }) })
+    );
+  });
+
+  it('removeMember DELETEs the url-encoded email', async () => {
+    mockFetchOnce(null, { status: 204 });
+    await removeMember('a1', 'a+b@y.z');
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/animals\/a1\/members\/a%2Bb%40y\.z$/),
+      expect.objectContaining({ method: 'DELETE' })
+    );
+  });
+
+  it('accepts and declines invitations', async () => {
+    mockFetchOnce({ id: 'a1' });
+    await acceptInvitation('a1');
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/animals\/a1\/accept$/), expect.objectContaining({ method: 'POST' }));
+    mockFetchOnce(null, { status: 204 });
+    await declineInvitation('a1');
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/animals\/a1\/decline$/), expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('updateAnimal PATCHes and deleteAnimal DELETEs the animal', async () => {
+    mockFetchOnce({ id: 'a1' });
+    await updateAnimal('a1', { name: 'Dee' });
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/animals\/a1$/), expect.objectContaining({ method: 'PATCH' }));
+    mockFetchOnce(null, { status: 204 });
+    await deleteAnimal('a1');
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/animals\/a1$/), expect.objectContaining({ method: 'DELETE' }));
   });
 });

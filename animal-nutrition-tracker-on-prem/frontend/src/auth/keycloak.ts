@@ -71,3 +71,9 @@ export function logout(): void {
   clearSession();
   void keycloakInstance?.logout({ redirectUri: window.location.origin });
 }
+
+/** The signed-in user's email, lower-cased like the backend stores it. */
+export function currentEmail(): string | null {
+  const email = keycloakInstance?.tokenParsed?.email;
+  return typeof email === 'string' ? email.toLowerCase() : null;
+}

@@ -119,6 +119,52 @@ export function getAnimals(): Promise<Animal[]> {
   return request<Animal[]>('/animals');
 }
 
+export interface AnimalPayload {
+  name: string;
+  species: Species;
+}
+
+export function createAnimal(payload: AnimalPayload): Promise<Animal> {
+  return request<Animal>('/animals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateAnimal(id: string, payload: Partial<AnimalPayload>): Promise<Animal> {
+  return request<Animal>(`/animals/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAnimal(id: string): Promise<void> {
+  return request<void>(`/animals/${id}`, { method: 'DELETE' });
+}
+
+export function inviteMember(animalId: string, email: string): Promise<Animal> {
+  return request<Animal>(`/animals/${animalId}/members`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Removes a person, revokes an invitation, or (for your own email) leaves the animal. */
+export function removeMember(animalId: string, email: string): Promise<void> {
+  return request<void>(`/animals/${animalId}/members/${encodeURIComponent(email)}`, { method: 'DELETE' });
+}
+
+export function acceptInvitation(animalId: string): Promise<Animal> {
+  return request<Animal>(`/animals/${animalId}/accept`, { method: 'POST' });
+}
+
+export function declineInvitation(animalId: string): Promise<void> {
+  return request<void>(`/animals/${animalId}/decline`, { method: 'POST' });
+}
+
 export function getEntries(date?: string): Promise<Entry[]> {
   const params = new URLSearchParams();
   if (date) {

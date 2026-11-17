@@ -14,7 +14,15 @@ export function nextLocalDateString(dateStr: string): string {
   return localDateString(new Date(year, month - 1, day + 1));
 }
 
+let storageKey = STORAGE_KEY;
+
 export const dayFinishedOn = ref<string | null>(detectInitialDayFinishedOn());
+
+/** "Finish day" is remembered per animal, so switching animals switches it too. */
+export function useDayFinishFor(animalId: string): void {
+  storageKey = `${STORAGE_KEY}:${animalId}`;
+  dayFinishedOn.value = detectInitialDayFinishedOn({ getItem: () => localStorage.getItem(storageKey) });
+}
 
 export const isDayFinished = computed(() => dayFinishedOn.value === localDateString());
 
@@ -26,10 +34,10 @@ export const effectiveDate = computed(() => {
 export function finishDay(): void {
   const today = localDateString();
   dayFinishedOn.value = today;
-  localStorage.setItem(STORAGE_KEY, today);
+  localStorage.setItem(storageKey, today);
 }
 
 export function undoFinishDay(): void {
   dayFinishedOn.value = null;
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(storageKey);
 }
