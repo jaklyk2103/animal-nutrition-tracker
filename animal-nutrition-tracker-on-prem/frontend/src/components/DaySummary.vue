@@ -27,7 +27,6 @@ const expanded = ref(false);
 const foodTotals = computed(() => computeConsumptionTotals(props.food));
 const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
 const nutrition = computed(() => computeNutritionSummary(props.food, props.drink, props.snacks, props.factors));
-const snackCount = computed(() => props.snacks.reduce((sum, s) => sum + s.pieceCount, 0));
 const snackKcal = computed(() =>
   Math.round(props.snacks.reduce((sum, s) => sum + kcalPerPieceFor(s.description) * s.pieceCount, 0))
 );
@@ -64,7 +63,7 @@ function toggle(): void {
       :class="expandable ? 'cursor-pointer' : ''"
       @click="toggle"
     >
-      <div class="grid grid-cols-3 gap-2" data-testid="day-summary-stats">
+      <div class="grid grid-cols-2 gap-2" data-testid="day-summary-stats">
         <div data-testid="day-summary-calories">
           <div class="text-xs font-medium text-slate-500">{{ strings.summary.calories }}</div>
           <SkeletonBlock v-if="loading" height="1.75rem" width="4rem" data-testid="day-summary-stat-skeleton" />
@@ -73,23 +72,18 @@ function toggle(): void {
           </div>
         </div>
         <div data-testid="day-summary-fluids">
-          <div class="text-xs font-medium text-slate-500">{{ strings.summary.fluids }}</div>
-          <SkeletonBlock v-if="loading" height="1.75rem" width="3.5rem" data-testid="day-summary-stat-skeleton" />
-          <div v-else class="text-2xl font-bold leading-8 text-slate-900">
-            {{ nutrition.fluidMl }} <span class=" text-sm font-medium text-slate-500">{{ strings.units.ml }}</span>
-          </div>
-        </div>
-        <div data-testid="day-summary-snacks">
           <div class="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>{{ strings.summary.snacks }}</span>
+            <span>{{ strings.summary.fluids }}</span>
             <ChevronDownIcon
               v-if="expandable"
               class="transition-transform duration-150"
               :class="expanded ? 'rotate-180' : ''"
             />
           </div>
-          <SkeletonBlock v-if="loading" height="1.75rem" width="2rem" data-testid="day-summary-stat-skeleton" />
-          <div v-else class="text-2xl font-bold leading-8 text-slate-900">{{ snackCount }}</div>
+          <SkeletonBlock v-if="loading" height="1.75rem" width="3.5rem" data-testid="day-summary-stat-skeleton" />
+          <div v-else class="text-2xl font-bold leading-8 text-slate-900">
+            {{ nutrition.fluidMl }} <span class=" text-sm font-medium text-slate-500">{{ strings.units.ml }}</span>
+          </div>
         </div>
       </div>
     </component>

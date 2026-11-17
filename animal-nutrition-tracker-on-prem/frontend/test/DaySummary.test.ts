@@ -7,7 +7,7 @@ const toggle = '[data-testid="day-summary-totals-toggle"]';
 const dry = (grams: number) => ({ description: 'Sucha karma', grams });
 
 describe('DaySummary', () => {
-  it('shows calories, fluids and snack count as stats', () => {
+  it('shows calories and fluids as stats, without a snack stat', () => {
     const wrapper = mount(DaySummary, {
       props: {
         food: [dry(100)],
@@ -22,7 +22,7 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('Calories');
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('kcal');
     expect(wrapper.find('[data-testid="day-summary-fluids"]').text()).toContain('56 ml');
-    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('3');
+    expect(wrapper.find('[data-testid="day-summary-snacks"]').exists()).toBe(false);
   });
 
   it('folds snack kcal into the calories stat', () => {
@@ -37,7 +37,6 @@ describe('DaySummary', () => {
     const wrapper = mount(DaySummary, { global });
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('0 kcal');
     expect(wrapper.find('[data-testid="day-summary-fluids"]').text()).toContain('0 ml');
-    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('0');
   });
 
   it('renders a link to the day detail page only when a date is provided', () => {
@@ -53,7 +52,7 @@ describe('DaySummary', () => {
 
   it('renders skeleton stats instead of values while loading', () => {
     const wrapper = mount(DaySummary, { props: { loading: true, showTotals: true }, global });
-    expect(wrapper.findAll('[data-testid="day-summary-stat-skeleton"]')).toHaveLength(3);
+    expect(wrapper.findAll('[data-testid="day-summary-stat-skeleton"]')).toHaveLength(2);
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('Calories');
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).not.toContain('kcal');
     expect(wrapper.find('button').exists()).toBe(false);

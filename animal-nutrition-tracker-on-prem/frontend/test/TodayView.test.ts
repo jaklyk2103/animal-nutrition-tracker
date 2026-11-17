@@ -283,7 +283,6 @@ describe('TodayView', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('12 kcal');
-    expect(wrapper.find('[data-testid="day-summary-snacks"]').text()).toContain('2');
   });
 
   it('submits a consumed snack entry with a pieceCount payload', async () => {
