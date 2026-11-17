@@ -14,6 +14,7 @@ const emit = defineEmits<{
 
 const name = ref(props.animal?.name ?? '');
 const species = ref<Species>(props.animal?.species ?? 'cat');
+const isOwner = computed(() => !props.animal || props.animal.role === 'owner');
 const factors = ref<Factors>({ ...(props.animal?.factors ?? DEFAULT_FACTORS) });
 const confirmingDelete = ref(false);
 
@@ -51,6 +52,7 @@ function submit(): void {
         {{ strings.animals.name }}
         <input
           v-model="name"
+          :disabled="!isOwner"
           data-testid="animal-name-input"
           type="text"
           maxlength="60"
@@ -67,11 +69,12 @@ function submit(): void {
             type="button"
             data-testid="animal-species-option"
             :aria-pressed="species === option.value"
+            :disabled="!isOwner"
             class="min-h-11 flex-1 rounded-md border text-sm font-medium"
             :class="
               species === option.value
-                ? 'border-indigo-600 bg-indigo-600 text-white'
-                : 'border-slate-300 bg-white text-slate-700'
+                ? 'border-indigo-600 bg-indigo-600 text-white disabled:opacity-60'
+                : 'border-slate-300 bg-white text-slate-700 disabled:opacity-60'
             "
             @click="species = option.value"
           >

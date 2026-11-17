@@ -110,17 +110,26 @@ describe('AnimalsView', () => {
     expect(push).toHaveBeenCalledWith({ name: 'today', params: { animalId: 'a1' } });
   });
 
-  it('only owners get an edit button, and rename saves through the API', async () => {
+  it('every member can open the editor, and rename saves through the API', async () => {
     setList([daisy, { ...rex, status: 'active' }]);
     vi.mocked(client.updateAnimal).mockResolvedValue(daisy);
     const wrapper = await mountView();
-    expect(wrapper.findAll('[data-testid="animal-edit"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="animal-edit"]')).toHaveLength(2);
     await wrapper.find('[data-testid="animal-edit"]').trigger('click');
     await wrapper.find('[data-testid="animal-name-input"]').setValue('Dee');
     await wrapper.find('[data-testid="animal-form"]').trigger('submit');
     await flushPromises();
     expect(client.updateAnimal).toHaveBeenCalledWith('a1', { name: 'Dee', species: 'cat', factors: DEFAULT_FACTORS });
     expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(false);
+  });
+
+  it('members can tune factors but not rename or delete', async () => {
+    setList([{ ...daisy, role: 'member' }]);
+    const wrapper = await mountView();
+    await wrapper.find('[data-testid="animal-edit"]').trigger('click');
+    expect(wrapper.find('[data-testid="animal-name-input"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="animal-delete"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="factor-kcalPer100gDry"]').attributes('disabled')).toBeUndefined();
   });
 
   it('deleting the selected animal leads back home after confirmation', async () => {

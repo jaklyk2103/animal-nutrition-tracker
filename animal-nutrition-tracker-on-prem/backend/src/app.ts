@@ -156,10 +156,13 @@ export function createApp({
 
   scoped.patch(
     '/',
-    requireOwner,
     handle(async (req, res) => {
       const current = await viewFor(res, animalId(req));
       const payload = validateAnimalPayload(req.body, current);
+      // Everybody who logs entries may tune the calorie factors; the identity of the animal is the owner's.
+      if (res.locals.role !== 'owner' && (payload.name !== current.name || payload.species !== current.species)) {
+        throw new ForbiddenError('only the owner of the animal can change its name or species');
+      }
       await animals.update(animalId(req), payload);
       res.json(await viewFor(res, animalId(req)));
     })

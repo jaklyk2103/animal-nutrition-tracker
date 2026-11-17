@@ -209,7 +209,6 @@ onMounted(refreshAnimals);
             </div>
           </div>
           <button
-            v-if="animal.role === 'owner'"
             type="button"
             data-testid="animal-edit"
             class="min-h-10 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-100"

@@ -209,6 +209,18 @@ describe('animals', () => {
       expect(custom.body.factors).toEqual({ ...DEFAULT_FACTORS, kcalPer100gDry: 380 });
     });
 
+    it('lets members change the factors but not the name', async () => {
+      await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(201);
+      await request(ctx.app).post(`${base}/accept`).set(ctx.as('token-guest')).expect(200);
+      const res = await request(ctx.app)
+        .patch(base)
+        .set(ctx.as('token-guest'))
+        .send({ name: 'Daisy', species: 'cat', factors: { kcalPer100gDry: 360 } })
+        .expect(200);
+      expect(res.body.factors.kcalPer100gDry).toBe(360);
+      await request(ctx.app).patch(base).set(ctx.as('token-guest')).send({ name: 'Mine' }).expect(403);
+    });
+
     it('lets the owner change them and keeps the rest', async () => {
       const res = await request(ctx.app)
         .patch(base)
