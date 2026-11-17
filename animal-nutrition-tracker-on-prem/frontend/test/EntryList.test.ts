@@ -25,6 +25,10 @@ const entries = [
   },
 ];
 
+async function openActions(wrapper: ReturnType<typeof mount>, index: number) {
+  await wrapper.findAll('[data-testid="entry-actions-toggle"]')[index].trigger('click');
+}
+
 describe('EntryList', () => {
   afterEach(() => {
     setLanguage('en');
@@ -45,7 +49,8 @@ describe('EntryList', () => {
 
   it("switches a row into edit mode when its edit button is clicked, pre-filled with the entry's amount and time", async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[1].trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
 
     const editRow = wrapper.find('[data-testid="edit-row"]');
     expect(editRow.exists()).toBe(true);
@@ -57,7 +62,8 @@ describe('EntryList', () => {
 
   it('cancels edit mode without emitting anything', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
     await wrapper.find('[data-testid="cancel-edit-button"]').trigger('click');
 
     expect(wrapper.find('[data-testid="edit-row"]').exists()).toBe(false);
@@ -66,7 +72,8 @@ describe('EntryList', () => {
 
   it('emits edit with the new amount and time when Save is clicked, keeping the original date', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[1].trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
 
     await wrapper.find('[data-testid="edit-amount-input"]').setValue('200');
     await wrapper.find('[data-testid="edit-time-input"]').setValue('11:15');
@@ -89,7 +96,8 @@ describe('EntryList', () => {
 
   it('emits edit with nettoWeightGrams when editing an entry that only has a netto weight', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
 
     expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('50');
 
@@ -114,7 +122,8 @@ describe('EntryList', () => {
 
   it('returns to display mode after Save', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
     await wrapper.find('[data-testid="edit-amount-input"]').setValue('60');
     await wrapper.find('[data-testid="edit-time-input"]').setValue('09:00');
     await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
@@ -124,30 +133,37 @@ describe('EntryList', () => {
 
   it('only allows one row to be in edit mode at a time', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
     // Entry 1's edit-button is now gone (its row shows the edit form instead),
     // so entry 2's edit-button has shifted down to index 0.
-    await wrapper.findAll('[data-testid="edit-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="edit-button"]').trigger('click');
 
     expect(wrapper.findAll('[data-testid="edit-row"]')).toHaveLength(1);
     expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('180');
   });
 
-  it('renders icon-only edit and delete buttons with accessible labels', () => {
+  it('hides edit and delete behind the actions toggle, then shows them with icon and label', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
+    expect(wrapper.find('[data-testid="edit-button"]').exists()).toBe(false);
+    await openActions(wrapper, 0);
     const editButton = wrapper.find('[data-testid="edit-button"]');
     const deleteButton = wrapper.find('[data-testid="delete-button"]');
 
     expect(editButton.find('svg').exists()).toBe(true);
     expect(editButton.attributes('aria-label')).toBe('Edit');
-    expect(editButton.text()).toBe('');
+    expect(editButton.text()).toBe('Edit');
     expect(deleteButton.find('svg').exists()).toBe(true);
     expect(deleteButton.attributes('aria-label')).toBe('Delete');
-    expect(deleteButton.text()).toBe('');
+    expect(deleteButton.text()).toBe('Delete');
+    await openActions(wrapper, 0);
+    expect(wrapper.find('[data-testid="edit-button"]').exists()).toBe(false);
   });
 
   it('renders icon-only save and cancel buttons with accessible labels in edit mode', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
+    await openActions(wrapper, 0);
     await wrapper.find('[data-testid="edit-button"]').trigger('click');
 
     const saveButton = wrapper.find('[data-testid="save-edit-button"]');
@@ -160,7 +176,8 @@ describe('EntryList', () => {
 
   it('clicking delete shows an inline confirmation instead of deleting immediately', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
 
     expect(wrapper.emitted('delete')).toBeUndefined();
     const confirmation = wrapper.find('[data-testid="delete-confirmation"]');
@@ -170,7 +187,8 @@ describe('EntryList', () => {
 
   it('confirming the delete emits delete with role and id', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
     await wrapper.find('[data-testid="confirm-delete-button"]').trigger('click');
 
     expect(wrapper.emitted('delete')?.[0]).toEqual([{ role: 'consumed', id: '2' }]);
@@ -179,18 +197,21 @@ describe('EntryList', () => {
 
   it('cancelling the delete confirmation emits nothing and restores the action buttons', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="delete-button"]')[1].trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
     await wrapper.find('[data-testid="cancel-delete-button"]').trigger('click');
 
     expect(wrapper.emitted('delete')).toBeUndefined();
     expect(wrapper.find('[data-testid="delete-confirmation"]').exists()).toBe(false);
-    expect(wrapper.findAll('[data-testid="delete-button"]')).toHaveLength(2);
+    expect(wrapper.findAll('[data-testid="delete-button"]')).toHaveLength(1);
   });
 
   it('only shows the delete confirmation for one row at a time', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
-    await wrapper.findAll('[data-testid="delete-button"]')[0].trigger('click');
-    await wrapper.findAll('[data-testid="delete-button"]')[0].trigger('click');
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
+    await openActions(wrapper, 1);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
 
     expect(wrapper.findAll('[data-testid="delete-confirmation"]')).toHaveLength(1);
   });
@@ -239,12 +260,14 @@ describe('EntryList', () => {
 
     it('pre-fills the edit field with the piece count', async () => {
       const wrapper = mount(EntryList, { props: { entries: snackEntries } });
+      await openActions(wrapper, 0);
       await wrapper.find('[data-testid="edit-button"]').trigger('click');
       expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('1.5');
     });
 
     it('emits edit with the updated pieceCount', async () => {
       const wrapper = mount(EntryList, { props: { entries: snackEntries } });
+      await openActions(wrapper, 0);
       await wrapper.find('[data-testid="edit-button"]').trigger('click');
       await wrapper.find('[data-testid="edit-amount-input"]').setValue('2');
       await wrapper.find('[data-testid="edit-time-input"]').setValue('12:00');
