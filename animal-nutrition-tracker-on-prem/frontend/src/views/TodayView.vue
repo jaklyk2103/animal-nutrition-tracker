@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectedAnimal } from '../animals/store';
 import { ref, computed, onMounted } from 'vue';
 import {
   getEntries,
@@ -221,6 +222,7 @@ onMounted(refresh);
     </button>
 
     <DaySummary
+      :factors="selectedAnimal?.factors"
       :food="todayFood"
       :drink="todayDrink"
       :snacks="todaySnacks"

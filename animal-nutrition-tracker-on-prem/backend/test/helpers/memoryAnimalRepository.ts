@@ -1,4 +1,4 @@
-import type { AnimalView, Member, MemberRole, MemberStatus, Species } from '../../src/animals';
+import type { AnimalView, Factors, Member, MemberRole, MemberStatus, Species } from '../../src/animals';
 import type { AnimalRepository } from '../../src/animalRepository';
 
 interface StoredMember extends Member {
@@ -10,6 +10,7 @@ interface StoredAnimal {
   id: string;
   name: string;
   species: Species;
+  factors: Factors;
 }
 
 export function createMemoryAnimalRepository(): AnimalRepository & { animals: StoredAnimal[]; members: StoredMember[] } {

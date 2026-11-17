@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS animals (
   species     text NOT NULL DEFAULT 'cat',
   created_at  timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE animals ADD COLUMN IF NOT EXISTS kcal_per_100g_dry double precision NOT NULL DEFAULT 350 CHECK (kcal_per_100g_dry >= 0);
+ALTER TABLE animals ADD COLUMN IF NOT EXISTS kcal_per_100g_wet double precision NOT NULL DEFAULT 100 CHECK (kcal_per_100g_wet >= 0);
+ALTER TABLE animals ADD COLUMN IF NOT EXISTS water_percent_dry double precision NOT NULL DEFAULT 6 CHECK (water_percent_dry BETWEEN 0 AND 100);
+ALTER TABLE animals ADD COLUMN IF NOT EXISTS water_percent_wet double precision NOT NULL DEFAULT 75 CHECK (water_percent_wet BETWEEN 0 AND 100);
 CREATE TABLE IF NOT EXISTS animal_members (
   animal_id   text NOT NULL REFERENCES animals (id) ON DELETE CASCADE,
   email       text NOT NULL,

@@ -5,14 +5,15 @@ import AppShell from '../src/components/AppShell.vue';
 import { setLanguage } from '../src/strings';
 import { animals, selectAnimal } from '../src/animals/store';
 import type { Animal } from '../src/api/client';
+import { DEFAULT_FACTORS } from '../src/nutritionConfig';
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRouter: () => ({ currentRoute: { value: { name: 'today' } }, push: vi.fn() }),
 }));
 
-const daisy: Animal = { id: 'a1', name: 'Daisy', species: 'cat', role: 'owner', status: 'active', members: [] };
-const invite: Animal = { id: 'a2', name: 'Rex', species: 'dog', role: 'member', status: 'pending', members: [] };
+const daisy: Animal = { id: 'a1', name: 'Daisy', species: 'cat', factors: DEFAULT_FACTORS, role: 'owner', status: 'active', members: [] };
+const invite: Animal = { id: 'a2', name: 'Rex', species: 'dog', factors: DEFAULT_FACTORS, role: 'member', status: 'pending', members: [] };
 
 describe('AppShell', () => {
   afterEach(() => {

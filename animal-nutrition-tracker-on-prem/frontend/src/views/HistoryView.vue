@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectedAnimal } from '../animals/store';
 import { ref, onMounted } from 'vue';
 import { getSummary, type SummaryRow } from '../api/client';
 import DaySummary from '../components/DaySummary.vue';
@@ -28,6 +29,7 @@ onMounted(async () => {
     </template>
     <DaySummary
       v-else
+      :factors="selectedAnimal?.factors"
       v-for="row in summary"
       :key="row.date"
       :date="row.date"

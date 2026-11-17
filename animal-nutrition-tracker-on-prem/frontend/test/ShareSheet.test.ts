@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import ShareSheet from '../src/components/ShareSheet.vue';
 import * as client from '../src/api/client';
 import type { Animal } from '../src/api/client';
+import { DEFAULT_FACTORS } from '../src/nutritionConfig';
 
 let me = 'owner@x.io';
 vi.mock('../src/auth/keycloak', () => ({ currentEmail: () => me, getAccessToken: vi.fn(), logout: vi.fn() }));
@@ -16,6 +17,7 @@ const base: Animal = {
   id: 'a1',
   name: 'Daisy',
   species: 'cat',
+  factors: DEFAULT_FACTORS,
   role: 'owner',
   status: 'active',
   members: [

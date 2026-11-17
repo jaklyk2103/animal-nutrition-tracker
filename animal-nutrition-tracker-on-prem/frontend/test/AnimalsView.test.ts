@@ -4,6 +4,7 @@ import AnimalsView from '../src/views/AnimalsView.vue';
 import { animals, animalsLoaded, selectAnimal } from '../src/animals/store';
 import * as client from '../src/api/client';
 import type { Animal } from '../src/api/client';
+import { DEFAULT_FACTORS } from '../src/nutritionConfig';
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -23,6 +24,7 @@ const daisy: Animal = {
   id: 'a1',
   name: 'Daisy',
   species: 'cat',
+  factors: DEFAULT_FACTORS,
   role: 'owner',
   status: 'active',
   members: [
@@ -30,7 +32,7 @@ const daisy: Animal = {
     { email: 'friend@x.io', role: 'member', status: 'active' },
   ],
 };
-const rex: Animal = { id: 'a2', name: 'Rex', species: 'dog', role: 'member', status: 'pending', members: [] };
+const rex: Animal = { id: 'a2', name: 'Rex', species: 'dog', factors: DEFAULT_FACTORS, role: 'member', status: 'pending', members: [] };
 
 function setList(list: Animal[]) {
   vi.mocked(client.getAnimals).mockResolvedValue(list);
@@ -70,7 +72,7 @@ describe('AnimalsView', () => {
     await wrapper.findAll('[data-testid="animal-species-option"]')[1].trigger('click');
     await wrapper.find('[data-testid="animal-form"]').trigger('submit');
     await flushPromises();
-    expect(client.createAnimal).toHaveBeenCalledWith({ name: 'Daisy', species: 'dog' });
+    expect(client.createAnimal).toHaveBeenCalledWith({ name: 'Daisy', species: 'dog', factors: DEFAULT_FACTORS });
     expect(push).toHaveBeenCalledWith({ name: 'today', params: { animalId: 'a1' } });
   });
 
@@ -117,7 +119,7 @@ describe('AnimalsView', () => {
     await wrapper.find('[data-testid="animal-name-input"]').setValue('Dee');
     await wrapper.find('[data-testid="animal-form"]').trigger('submit');
     await flushPromises();
-    expect(client.updateAnimal).toHaveBeenCalledWith('a1', { name: 'Dee', species: 'cat' });
+    expect(client.updateAnimal).toHaveBeenCalledWith('a1', { name: 'Dee', species: 'cat', factors: DEFAULT_FACTORS });
     expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(false);
   });
 
@@ -132,6 +134,25 @@ describe('AnimalsView', () => {
     await flushPromises();
     expect(client.deleteAnimal).toHaveBeenCalledWith('a1');
     expect(replace).toHaveBeenCalledWith({ name: 'home' });
+  });
+
+  it('saves changed calorie factors and blocks invalid ones', async () => {
+    setList([daisy]);
+    vi.mocked(client.updateAnimal).mockResolvedValue(daisy);
+    const wrapper = await mountView();
+    await wrapper.find('[data-testid="animal-edit"]').trigger('click');
+    expect((wrapper.find('[data-testid="factor-kcalPer100gDry"]').element as HTMLInputElement).value).toBe('350');
+    await wrapper.find('[data-testid="factor-waterPercentWet"]').setValue('150');
+    expect(wrapper.find('[data-testid="animal-save"]').attributes('disabled')).toBeDefined();
+    await wrapper.find('[data-testid="factor-waterPercentWet"]').setValue('80');
+    await wrapper.find('[data-testid="factor-kcalPer100gDry"]').setValue('380');
+    await wrapper.find('[data-testid="animal-form"]').trigger('submit');
+    await flushPromises();
+    expect(client.updateAnimal).toHaveBeenCalledWith('a1', {
+      name: 'Daisy',
+      species: 'cat',
+      factors: { ...DEFAULT_FACTORS, kcalPer100gDry: 380, waterPercentWet: 80 },
+    });
   });
 
   it('shows the server error inside the form when saving fails', async () => {

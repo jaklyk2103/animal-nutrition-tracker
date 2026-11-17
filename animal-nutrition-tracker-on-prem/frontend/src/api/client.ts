@@ -60,11 +60,19 @@ export interface Member {
   status: MemberStatus;
 }
 
+export interface Factors {
+  kcalPer100gDry: number;
+  kcalPer100gWet: number;
+  waterPercentDry: number;
+  waterPercentWet: number;
+}
+
 /** An animal as the logged-in user sees it: their own role/status plus the people on it. */
 export interface Animal {
   id: string;
   name: string;
   species: Species;
+  factors: Factors;
   role: MemberRole;
   status: MemberStatus;
   members: Member[];
@@ -122,6 +130,7 @@ export function getAnimals(): Promise<Animal[]> {
 export interface AnimalPayload {
   name: string;
   species: Species;
+  factors?: Factors;
 }
 
 export function createAnimal(payload: AnimalPayload): Promise<Animal> {

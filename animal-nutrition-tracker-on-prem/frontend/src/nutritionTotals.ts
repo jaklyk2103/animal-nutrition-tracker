@@ -1,6 +1,7 @@
 import type { LabelAmount, SnackAmount } from './api/client';
 import { matchCategory } from './consumptionTotals';
-import { KCAL_PER_100G_DRY, KCAL_PER_100G_WET, WATER_PERCENT_DRY, WATER_PERCENT_WET } from './nutritionConfig';
+import { DEFAULT_FACTORS } from './nutritionConfig';
+import type { Factors } from './api/client';
 import { kcalPerPieceFor } from './snackCatalog';
 
 export interface NutritionSummary {
@@ -15,17 +16,17 @@ interface Contribution {
 
 const MIX_RATIO_PATTERN = /(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/;
 
-function dryContribution(grams: number): Contribution {
+function dryContribution(grams: number, f: Factors): Contribution {
   return {
-    calories: (grams * KCAL_PER_100G_DRY) / 100,
-    fluidMl: (grams * WATER_PERCENT_DRY) / 100,
+    calories: (grams * f.kcalPer100gDry) / 100,
+    fluidMl: (grams * f.waterPercentDry) / 100,
   };
 }
 
-function wetContribution(grams: number): Contribution {
+function wetContribution(grams: number, f: Factors): Contribution {
   return {
-    calories: (grams * KCAL_PER_100G_WET) / 100,
-    fluidMl: (grams * WATER_PERCENT_WET) / 100,
+    calories: (grams * f.kcalPer100gWet) / 100,
+    fluidMl: (grams * f.waterPercentWet) / 100,
   };
 }
 
@@ -33,7 +34,7 @@ function waterContribution(grams: number): Contribution {
   return { calories: 0, fluidMl: grams };
 }
 
-function mixContribution(description: string, grams: number): Contribution {
+function mixContribution(description: string, grams: number, f: Factors): Contribution {
   const match = description.match(MIX_RATIO_PATTERN);
   if (!match) {
     return { calories: 0, fluidMl: 0 };
@@ -49,7 +50,7 @@ function mixContribution(description: string, grams: number): Contribution {
   const waterGrams = (grams * waterPart) / total;
   const dryGrams = (grams * dryPart) / total;
 
-  return sumContributions([wetContribution(wetGrams), waterContribution(waterGrams), dryContribution(dryGrams)]);
+  return sumContributions([wetContribution(wetGrams, f), waterContribution(waterGrams), dryContribution(dryGrams, f)]);
 }
 
 function sumContributions(contributions: Contribution[]): Contribution {
@@ -59,15 +60,15 @@ function sumContributions(contributions: Contribution[]): Contribution {
   );
 }
 
-function foodItemContribution(item: LabelAmount): Contribution {
+function foodItemContribution(item: LabelAmount, f: Factors): Contribution {
   const category = matchCategory(item.description);
   switch (category) {
     case 'dry':
-      return dryContribution(item.grams);
+      return dryContribution(item.grams, f);
     case 'wet':
-      return wetContribution(item.grams);
+      return wetContribution(item.grams, f);
     case 'mix':
-      return mixContribution(item.description, item.grams);
+      return mixContribution(item.description, item.grams, f);
     case 'water':
       return waterContribution(item.grams);
     default:
@@ -75,15 +76,15 @@ function foodItemContribution(item: LabelAmount): Contribution {
   }
 }
 
-function drinkItemContribution(item: LabelAmount): Contribution {
+function drinkItemContribution(item: LabelAmount, f: Factors): Contribution {
   const category = matchCategory(item.description);
   switch (category) {
     case 'dry':
-      return dryContribution(item.grams);
+      return dryContribution(item.grams, f);
     case 'wet':
-      return wetContribution(item.grams);
+      return wetContribution(item.grams, f);
     case 'mix':
-      return mixContribution(item.description, item.grams);
+      return mixContribution(item.description, item.grams, f);
     default:
       return waterContribution(item.grams);
   }
@@ -96,11 +97,12 @@ function snackItemContribution(item: SnackAmount): Contribution {
 export function computeNutritionSummary(
   food: LabelAmount[],
   drink: LabelAmount[],
-  snacks: SnackAmount[] = []
+  snacks: SnackAmount[] = [],
+  factors: Factors = DEFAULT_FACTORS
 ): NutritionSummary {
   const contributions = [
-    ...food.map(foodItemContribution),
-    ...drink.map(drinkItemContribution),
+    ...food.map((item) => foodItemContribution(item, factors)),
+    ...drink.map((item) => drinkItemContribution(item, factors)),
     ...snacks.map(snackItemContribution),
   ];
   const { calories, fluidMl } = sumContributions(contributions);

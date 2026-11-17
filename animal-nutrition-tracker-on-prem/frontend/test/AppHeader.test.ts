@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import AppHeader from '../src/components/AppHeader.vue';
 import { animals, selectAnimal } from '../src/animals/store';
 import type { Animal } from '../src/api/client';
+import { DEFAULT_FACTORS } from '../src/nutritionConfig';
 
 const push = vi.fn();
 vi.mock('vue-router', () => ({
@@ -34,6 +35,7 @@ describe('AppHeader', () => {
       id,
       name,
       species: 'cat',
+      factors: DEFAULT_FACTORS,
       role: 'owner',
       status: 'active',
       members: [],

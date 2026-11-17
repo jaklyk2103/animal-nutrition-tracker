@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as client from '../src/api/client';
 import type { Animal } from '../src/api/client';
+import { DEFAULT_FACTORS } from '../src/nutritionConfig';
 
 vi.mock('../src/auth/keycloak', () => ({ getAccessToken: vi.fn(), logout: vi.fn(), currentEmail: () => null }));
 vi.mock('../src/api/client', async (importOriginal) => ({
@@ -12,6 +13,7 @@ const animal = (id: string, status: 'active' | 'pending' = 'active'): Animal => 
   id,
   name: id,
   species: 'cat',
+  factors: DEFAULT_FACTORS,
   role: 'owner',
   status,
   members: [],

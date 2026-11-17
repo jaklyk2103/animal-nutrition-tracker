@@ -6,7 +6,13 @@ interface AnimalRow {
   id: string;
   name: string;
   species: Species;
+  kcal_per_100g_dry: number;
+  kcal_per_100g_wet: number;
+  water_percent_dry: number;
+  water_percent_wet: number;
 }
+
+const COLUMNS = 'id, name, species, kcal_per_100g_dry, kcal_per_100g_wet, water_percent_dry, water_percent_wet';
 
 interface MemberRow {
   animal_id: string;
@@ -16,7 +22,17 @@ interface MemberRow {
   status: MemberStatus;
 }
 
-const toAnimal = ({ id, name, species }: AnimalRow): Animal => ({ id, name, species });
+const toAnimal = (row: AnimalRow): Animal => ({
+  id: row.id,
+  name: row.name,
+  species: row.species,
+  factors: {
+    kcalPer100gDry: row.kcal_per_100g_dry,
+    kcalPer100gWet: row.kcal_per_100g_wet,
+    waterPercentDry: row.water_percent_dry,
+    waterPercentWet: row.water_percent_wet,
+  },
+});
 
 export function createPgAnimalRepository(pool: Pool): AnimalRepository {
   return {
@@ -29,7 +45,7 @@ export function createPgAnimalRepository(pool: Pool): AnimalRepository {
 
     async listForUser(sub) {
       const { rows: mine } = await pool.query<AnimalRow & { role: MemberRole; status: MemberStatus }>(
-        `SELECT a.id, a.name, a.species, m.role, m.status
+        `SELECT a.id, a.name, a.species, a.kcal_per_100g_dry, a.kcal_per_100g_wet, a.water_percent_dry, a.water_percent_wet, m.role, m.status
          FROM animals a JOIN animal_members m ON m.animal_id = a.id
          WHERE m.user_sub = $1 ORDER BY a.created_at, a.id`,
         [sub]
@@ -61,11 +77,12 @@ export function createPgAnimalRepository(pool: Pool): AnimalRepository {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query('INSERT INTO animals (id, name, species) VALUES ($1, $2, $3)', [
-          id,
-          payload.name,
-          payload.species,
-        ]);
+        const f = payload.factors;
+        await client.query(
+          `INSERT INTO animals (id, name, species, kcal_per_100g_dry, kcal_per_100g_wet, water_percent_dry, water_percent_wet)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [id, payload.name, payload.species, f.kcalPer100gDry, f.kcalPer100gWet, f.waterPercentDry, f.waterPercentWet]
+        );
         await client.query(
           `INSERT INTO animal_members (animal_id, email, user_sub, role, status)
            VALUES ($1, $2, $3, 'owner', 'active')`,
@@ -82,9 +99,11 @@ export function createPgAnimalRepository(pool: Pool): AnimalRepository {
     },
 
     async update(id, payload) {
+      const f = payload.factors;
       const { rows } = await pool.query<AnimalRow>(
-        'UPDATE animals SET name = $2, species = $3 WHERE id = $1 RETURNING id, name, species',
-        [id, payload.name, payload.species]
+        `UPDATE animals SET name = $2, species = $3, kcal_per_100g_dry = $4, kcal_per_100g_wet = $5,
+           water_percent_dry = $6, water_percent_wet = $7 WHERE id = $1 RETURNING ${COLUMNS}`,
+        [id, payload.name, payload.species, f.kcalPer100gDry, f.kcalPer100gWet, f.waterPercentDry, f.waterPercentWet]
       );
       return rows[0] && toAnimal(rows[0]);
     },

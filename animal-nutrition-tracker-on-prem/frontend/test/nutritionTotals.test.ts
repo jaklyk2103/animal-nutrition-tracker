@@ -83,4 +83,16 @@ describe('computeNutritionSummary', () => {
     const result = computeNutritionSummary([], []);
     expect(result).toEqual({ calories: 0, fluidMl: 0 });
   });
+
+  it('uses the factors of the given animal instead of the defaults', () => {
+    const factors = { kcalPer100gDry: 400, kcalPer100gWet: 80, waterPercentDry: 10, waterPercentWet: 80 };
+    expect(computeNutritionSummary([{ description: 'Sucha karma', grams: 100 }], [], [], factors)).toEqual({
+      calories: 400,
+      fluidMl: 10,
+    });
+    expect(computeNutritionSummary([{ description: 'Mokra karma', grams: 100 }], [], [], factors)).toEqual({
+      calories: 80,
+      fluidMl: 80,
+    });
+  });
 });

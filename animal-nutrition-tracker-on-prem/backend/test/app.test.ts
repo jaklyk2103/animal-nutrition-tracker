@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createMemoryRepository } from './helpers/memoryRepository';
+import { DEFAULT_FACTORS } from '../src/animals';
 import { createMemoryAnimalRepository } from './helpers/memoryAnimalRepository';
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
@@ -17,7 +18,7 @@ const base = `/api/animals/${ANIMAL}`;
 function setup() {
   const repo = createMemoryRepository();
   const animals = createMemoryAnimalRepository();
-  animals.animals.push({ id: ANIMAL, name: 'Daisy', species: 'cat' });
+  animals.animals.push({ id: ANIMAL, name: 'Daisy', species: 'cat', factors: DEFAULT_FACTORS });
   animals.members.push({ animalId: ANIMAL, email: 'owner@example.com', sub: 'user-1', role: 'owner', status: 'active' });
   let counter = 0;
   const app = createApp({
@@ -175,6 +176,7 @@ describe('animals', () => {
         id: ANIMAL,
         name: 'Daisy',
         species: 'cat',
+        factors: DEFAULT_FACTORS,
         role: 'owner',
         status: 'active',
         members: [{ email: 'owner@example.com', role: 'owner', status: 'active' }],
@@ -193,6 +195,34 @@ describe('animals', () => {
     expect(res.body).toMatchObject({ id: 'id-1', name: 'Pepper', species: 'dog', role: 'owner', status: 'active' });
     await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: '' }).expect(400);
     await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: 'X', species: 'dragon' }).expect(400);
+  });
+
+  describe('calorie factors', () => {
+    it('gives a new animal the default factors unless others are sent', async () => {
+      const plain = await request(ctx.app).post('/api/animals').set(ctx.auth).send({ name: 'A' }).expect(201);
+      expect(plain.body.factors).toEqual(DEFAULT_FACTORS);
+      const custom = await request(ctx.app)
+        .post('/api/animals')
+        .set(ctx.auth)
+        .send({ name: 'B', species: 'dog', factors: { kcalPer100gDry: 380 } })
+        .expect(201);
+      expect(custom.body.factors).toEqual({ ...DEFAULT_FACTORS, kcalPer100gDry: 380 });
+    });
+
+    it('lets the owner change them and keeps the rest', async () => {
+      const res = await request(ctx.app)
+        .patch(base)
+        .set(ctx.auth)
+        .send({ factors: { waterPercentWet: 80 } })
+        .expect(200);
+      expect(res.body.factors).toEqual({ ...DEFAULT_FACTORS, waterPercentWet: 80 });
+    });
+
+    it('rejects values that are not sensible', async () => {
+      for (const factors of [{ kcalPer100gDry: -1 }, { waterPercentDry: 101 }, { kcalPer100gWet: '100' }, { kcalPer100gWet: null }]) {
+        await request(ctx.app).patch(base).set(ctx.auth).send({ factors }).expect(400);
+      }
+    });
   });
 
   it('hides animals and their entries from people without access', async () => {
@@ -226,7 +256,7 @@ describe('animals', () => {
     // Pending: the guest sees the invitation, but neither the entries nor the other people.
     const pending = await request(ctx.app).get('/api/animals').set(guest()).expect(200);
     expect(pending.body).toEqual([
-      { id: ANIMAL, name: 'Daisy', species: 'cat', role: 'member', status: 'pending', members: [] },
+      { id: ANIMAL, name: 'Daisy', species: 'cat', factors: DEFAULT_FACTORS, role: 'member', status: 'pending', members: [] },
     ]);
     await request(ctx.app).get(`${base}/entries`).set(guest()).expect(404);
 

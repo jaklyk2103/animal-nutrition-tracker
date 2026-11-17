@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { strings } from '../strings';
-import type { LabelAmount, SnackAmount } from '../api/client';
+import type { Factors, LabelAmount, SnackAmount } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
 import ChevronDownIcon from './icons/ChevronDownIcon.vue';
 import { computeConsumptionTotals } from '../consumptionTotals';
@@ -14,6 +14,8 @@ const props = withDefaults(
     drink?: LabelAmount[];
     snacks?: SnackAmount[];
     date?: string;
+    /** The animal's calorie/fluid factors; the app defaults apply without them. */
+    factors?: Factors;
     loading?: boolean;
     /** Makes the stats row expand into the per-label amounts and category totals. */
     showTotals?: boolean;
@@ -24,7 +26,7 @@ const props = withDefaults(
 const expanded = ref(false);
 const foodTotals = computed(() => computeConsumptionTotals(props.food));
 const drinkTotals = computed(() => computeConsumptionTotals(props.drink));
-const nutrition = computed(() => computeNutritionSummary(props.food, props.drink, props.snacks));
+const nutrition = computed(() => computeNutritionSummary(props.food, props.drink, props.snacks, props.factors));
 const snackCount = computed(() => props.snacks.reduce((sum, s) => sum + s.pieceCount, 0));
 const snackKcal = computed(() =>
   Math.round(props.snacks.reduce((sum, s) => sum + kcalPerPieceFor(s.description) * s.pieceCount, 0))
