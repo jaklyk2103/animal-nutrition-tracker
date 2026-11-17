@@ -112,6 +112,11 @@ export const en = {
     logout: 'Log out',
   },
   entryList: {
+    title: 'Entries',
+    preparedCount: 'prepared',
+    consumedCount: 'consumed',
+    newestFirst: 'Newest first',
+    empty: 'No entries yet. Tap + to add one.',
     edit: 'Edit',
     delete: 'Delete',
     deleteQuestion: 'Delete?',

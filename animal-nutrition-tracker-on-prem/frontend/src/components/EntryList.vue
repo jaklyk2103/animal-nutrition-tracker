@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
 import SkeletonBlock from './SkeletonBlock.vue';
@@ -30,7 +30,7 @@ export interface EditSubmission {
   pieceCount?: number;
 }
 
-withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean }>(), { loading: false });
+const props = withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean; date?: string }>(), { loading: false });
 const emit = defineEmits<{
   edit: [submission: EditSubmission];
   delete: [payload: { role: string; id: string }];
@@ -53,6 +53,14 @@ function typeLabel(type: string): string {
   return typeLabels[type] ?? type;
 }
 
+const preparedCount = computed(() => props.entries.filter((e) => e.role === 'prepared').length);
+const consumedCount = computed(() => props.entries.filter((e) => e.role === 'consumed').length);
+const dateLabel = computed(() =>
+  props.date
+    ? new Date(`${props.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+    : ''
+);
+
 const editingId = ref<string | null>(null);
 const editAmount = ref('');
 const editTime = ref('');
@@ -63,6 +71,26 @@ function toggleActions(entry: ListEntry) {
   openId.value = openId.value === entry.id ? null : entry.id;
   confirmingDeleteId.value = null;
 }
+
+function askDelete(entry: ListEntry) {
+  openId.value = null;
+  confirmingDeleteId.value = entry.id;
+}
+
+function closeMenuOnOutsideClick(event: MouseEvent) {
+  if (openId.value && !(event.target as Element | null)?.closest('[data-entry-menu]')) openId.value = null;
+}
+function closeMenuOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') openId.value = null;
+}
+onMounted(() => {
+  document.addEventListener('click', closeMenuOnOutsideClick);
+  document.addEventListener('keydown', closeMenuOnEscape);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeMenuOnOutsideClick);
+  document.removeEventListener('keydown', closeMenuOnEscape);
+});
 
 function amountOf(entry: ListEntry): { value: number; unit: string; sub: string } {
   if (entry.pieceCount !== undefined) return { value: entry.pieceCount, unit: strings.units.pieces, sub: '' };
@@ -113,107 +141,127 @@ function saveEdit(entry: ListEntry) {
 </script>
 
 <template>
-  <ul data-testid="entry-list">
+  <section class="rounded-xl border border-slate-200 bg-white shadow-sm" data-testid="entries-section">
+    <div class="space-y-2 rounded-t-xl border-b border-slate-200 bg-slate-100 px-4 py-3" data-testid="entries-header">
+      <div class="flex items-baseline justify-between gap-2">
+        <h2 class="text-[17px] font-bold leading-6 text-slate-900">{{ strings.entryList.title }}</h2>
+        <span v-if="dateLabel" class="text-[13px] font-medium text-slate-600" data-testid="entries-date">{{ dateLabel }}</span>
+      </div>
+      <div class="flex items-center gap-4 text-[13px] font-semibold">
+        <template v-if="!loading">
+          <span class="inline-flex items-center gap-1.5 text-slate-700" data-testid="entries-prepared-count">
+            <span class="h-2.5 w-2.5 rounded-full border-2 border-slate-500 bg-white" aria-hidden="true" />
+            {{ preparedCount }} {{ strings.entryList.preparedCount }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-indigo-700" data-testid="entries-consumed-count">
+            <span class="h-2.5 w-2.5 rounded-full bg-indigo-600" aria-hidden="true" />
+            {{ consumedCount }} {{ strings.entryList.consumedCount }}
+          </span>
+        </template>
+        <span class="ml-auto font-medium text-slate-600">{{ strings.entryList.newestFirst }}</span>
+      </div>
+    </div>
+    <ul data-testid="entry-list">
     <template v-if="loading">
-      <li v-for="n in 3" :key="n" data-testid="entry-row-skeleton" class="flex gap-2.5">
-        <div class="w-11 shrink-0" />
-        <div class="mb-2 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3">
-          <div class="flex items-center justify-between">
-            <SkeletonBlock width="55%" height="0.875rem" />
-            <SkeletonBlock width="2.5rem" height="1.25rem" />
-          </div>
-        </div>
+      <li v-for="n in 3" :key="n" data-testid="entry-row-skeleton" class="flex items-center gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0">
+        <SkeletonBlock width="2.5rem" height="0.875rem" />
+        <div class="flex-1"><SkeletonBlock width="55%" height="0.875rem" /></div>
+        <SkeletonBlock width="2.5rem" height="1.25rem" />
       </li>
     </template>
-    <li v-else v-for="(entry, index) in entries" :key="entry.id" data-testid="entry-row" class="flex items-stretch gap-2.5">
-      <div class="flex w-11 shrink-0 flex-col items-center">
-        <span class="pt-3.5 text-xs font-semibold leading-4 tabular-nums text-slate-600" data-testid="entry-time">{{
-          localTimeString(new Date(entry.timestamp))
-        }}</span>
-        <span v-if="index < entries.length - 1" class="mt-1 w-0.5 flex-1 bg-slate-200" aria-hidden="true" />
+    <li v-else-if="entries.length === 0" data-testid="entries-empty" class="px-4 py-6 text-center text-sm text-slate-600">
+      {{ strings.entryList.empty }}
+    </li>
+    <li
+      v-else
+      v-for="entry in entries"
+      :key="entry.id"
+      data-testid="entry-row"
+      class="border-t border-slate-100 px-4 py-1.5 first:border-t-0 last:rounded-b-xl"
+      :class="entry.role === 'consumed' ? 'bg-indigo-50/60' : 'bg-white'"
+    >
+      <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
+        <label class="text-xs text-slate-600">
+          {{
+            entry.pieceCount !== undefined
+              ? strings.form.pieceCount
+              : entry.grossWeightGrams !== undefined
+                ? strings.form.grossWeight
+                : strings.form.amount
+          }}
+          <input
+            data-testid="edit-amount-input"
+            v-model="editAmount"
+            type="number"
+            min="0"
+            step="any"
+            class="mt-1 block w-24 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900"
+          />
+        </label>
+        <label class="text-xs text-slate-600">
+          {{ strings.form.time }}
+          <input
+            data-testid="edit-time-input"
+            v-model="editTime"
+            type="time"
+            class="mt-1 block rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900"
+          />
+        </label>
+        <button
+          data-testid="save-edit-button"
+          :aria-label="strings.entryList.save"
+          :title="strings.entryList.save"
+          class="flex h-9 w-9 items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-100"
+          @click="saveEdit(entry)"
+        >
+          <CheckIcon />
+        </button>
+        <button
+          data-testid="cancel-edit-button"
+          :aria-label="strings.entryList.cancel"
+          :title="strings.entryList.cancel"
+          class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+          @click="cancelEdit"
+        >
+          <XMarkIcon />
+        </button>
       </div>
-      <div class="flex w-3 shrink-0 justify-center" aria-hidden="true">
-        <span
-          class="mt-4 h-3 w-3 rounded-full border-2"
-          :class="entry.role === 'consumed' ? 'border-indigo-600 bg-indigo-600' : 'border-slate-500 bg-white'"
-        />
-      </div>
-
-      <div
-        class="mb-2 min-w-0 flex-1 rounded-xl border px-3 py-2"
-        :class="entry.role === 'consumed' ? 'border-indigo-200 bg-indigo-50' : 'border-slate-200 bg-white'"
-      >
-        <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
-          <label class="text-xs text-slate-600">
-            {{
-              entry.pieceCount !== undefined
-                ? strings.form.pieceCount
-                : entry.grossWeightGrams !== undefined
-                  ? strings.form.grossWeight
-                  : strings.form.amount
-            }}
-            <input
-              data-testid="edit-amount-input"
-              v-model="editAmount"
-              type="number"
-              min="0"
-              step="any"
-              class="mt-1 block w-24 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900"
-            />
-          </label>
-          <label class="text-xs text-slate-600">
-            {{ strings.form.time }}
-            <input
-              data-testid="edit-time-input"
-              v-model="editTime"
-              type="time"
-              class="mt-1 block rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900"
-            />
-          </label>
-          <button
-            data-testid="save-edit-button"
-            :aria-label="strings.entryList.save"
-            :title="strings.entryList.save"
-            class="flex h-9 w-9 items-center justify-center rounded-md text-indigo-600 hover:bg-indigo-100"
-            @click="saveEdit(entry)"
-          >
-            <CheckIcon />
-          </button>
-          <button
-            data-testid="cancel-edit-button"
-            :aria-label="strings.entryList.cancel"
-            :title="strings.entryList.cancel"
-            class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
-            @click="cancelEdit"
-          >
-            <XMarkIcon />
-          </button>
-        </div>
 
         <template v-else>
-          <div class="flex items-center gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="text-sm font-semibold leading-[18px] text-slate-900" data-testid="entry-description">
-                {{ entry.description }}
-              </div>
-              <div
-                class="text-xs font-semibold"
-                :class="entry.role === 'consumed' ? 'text-indigo-700' : 'text-slate-600'"
-              >
-                {{ roleLabel(entry.role) }}
-              </div>
+        <div class="flex items-center gap-3">
+          <span class="w-10 shrink-0 text-[13px] font-semibold tabular-nums text-slate-600" data-testid="entry-time">{{
+            localTimeString(new Date(entry.timestamp))
+          }}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-[15px] font-semibold leading-5 text-slate-900" data-testid="entry-description">
+              {{ entry.description }}
             </div>
-            <div class="shrink-0 text-right" data-testid="entry-amount">
-              <div class="text-xl font-bold leading-[22px] tabular-nums text-slate-900">{{ amountOf(entry).value }}</div>
-              <div class="text-[11px] font-semibold text-slate-600">{{ amountOf(entry).unit }}</div>
-              <div v-if="amountOf(entry).sub" class="text-[11px] text-slate-500">{{ amountOf(entry).sub }}</div>
+            <div
+              class="flex items-center gap-1.5 text-xs font-semibold"
+              :class="entry.role === 'consumed' ? 'text-indigo-700' : 'text-slate-600'"
+            >
+              <span
+                class="h-2 w-2 rounded-full border-2"
+                :class="entry.role === 'consumed' ? 'border-indigo-600 bg-indigo-600' : 'border-slate-500 bg-white'"
+                aria-hidden="true"
+              />
+              {{ roleLabel(entry.role) }}
             </div>
+          </div>
+          <div class="shrink-0 text-right" data-testid="entry-amount">
+            <div class="text-xl font-bold leading-[22px] tabular-nums text-slate-900">{{ amountOf(entry).value }}</div>
+            <div class="text-[11px] font-semibold text-slate-600">{{ amountOf(entry).unit }}</div>
+            <div v-if="amountOf(entry).sub" class="text-[11px] text-slate-500">{{ amountOf(entry).sub }}</div>
+          </div>
+          <div class="relative -mr-1 shrink-0" data-entry-menu>
             <button
               type="button"
               data-testid="entry-actions-toggle"
+              aria-haspopup="menu"
               :aria-expanded="openId === entry.id"
               :aria-label="`${strings.entryList.edit} / ${strings.entryList.delete}`"
-              class="-mr-1 flex h-11 w-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+              class="flex h-11 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+              :class="openId === entry.id ? 'bg-slate-100' : ''"
               @click="toggleActions(entry)"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -222,61 +270,65 @@ function saveEdit(entry: ListEntry) {
                 <circle cx="12" cy="19" r="1.6" />
               </svg>
             </button>
-          </div>
-
-          <div
-            v-if="openId === entry.id"
-            class="mt-1 flex items-center justify-end gap-1 border-t border-slate-200/70 pt-1"
-            data-testid="entry-actions"
-          >
-            <template v-if="confirmingDeleteId === entry.id">
-              <span class="text-xs font-medium text-red-600" data-testid="delete-confirmation">{{
-                strings.entryList.deleteQuestion
-              }}</span>
+            <div
+              v-if="openId === entry.id"
+              role="menu"
+              data-testid="entry-actions"
+              class="absolute right-0 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+            >
               <button
-                data-testid="confirm-delete-button"
-                :aria-label="strings.entryList.delete"
-                :title="strings.entryList.delete"
-                class="flex h-9 w-9 items-center justify-center rounded-md text-red-600 hover:bg-red-50"
-                @click="confirmDelete(entry)"
-              >
-                <CheckIcon />
-              </button>
-              <button
-                data-testid="cancel-delete-button"
-                :aria-label="strings.entryList.cancel"
-                :title="strings.entryList.cancel"
-                class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
-                @click="confirmingDeleteId = null"
-              >
-                <XMarkIcon />
-              </button>
-            </template>
-            <template v-else>
-              <button
+                type="button"
+                role="menuitem"
                 data-testid="edit-button"
-                :aria-label="strings.entryList.edit"
-                :title="strings.entryList.edit"
-                class="flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                class="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-50"
                 @click="startEdit(entry)"
               >
                 <PencilSquareIcon />
                 {{ strings.entryList.edit }}
               </button>
               <button
+                type="button"
+                role="menuitem"
                 data-testid="delete-button"
-                :aria-label="strings.entryList.delete"
-                :title="strings.entryList.delete"
-                class="flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-red-600 hover:bg-red-50"
-                @click="confirmingDeleteId = entry.id"
+                class="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                @click="askDelete(entry)"
               >
                 <TrashIcon />
                 {{ strings.entryList.delete }}
               </button>
-            </template>
+            </div>
           </div>
-        </template>
-      </div>
+        </div>
+
+        <div
+          v-if="confirmingDeleteId === entry.id"
+          class="mt-1 flex items-center justify-end gap-1 border-t border-slate-200/70 pt-1"
+          data-testid="delete-confirm-row"
+        >
+          <span class="text-xs font-medium text-red-600" data-testid="delete-confirmation">{{
+            strings.entryList.deleteQuestion
+          }}</span>
+          <button
+            data-testid="confirm-delete-button"
+            :aria-label="strings.entryList.delete"
+            :title="strings.entryList.delete"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-red-600 hover:bg-red-50"
+            @click="confirmDelete(entry)"
+          >
+            <CheckIcon />
+          </button>
+          <button
+            data-testid="cancel-delete-button"
+            :aria-label="strings.entryList.cancel"
+            :title="strings.entryList.cancel"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+            @click="confirmingDeleteId = null"
+          >
+            <XMarkIcon />
+          </button>
+        </div>
+      </template>
     </li>
-  </ul>
+    </ul>
+  </section>
 </template>

@@ -114,6 +114,11 @@ export const pl: Strings = {
     logout: 'Wyloguj',
   },
   entryList: {
+    title: 'Wpisy',
+    preparedCount: 'przygotowane',
+    consumedCount: 'spożyte',
+    newestFirst: 'Najnowsze na górze',
+    empty: 'Brak wpisów. Dotknij +, aby dodać.',
     edit: 'Edytuj',
     delete: 'Usuń',
     deleteQuestion: 'Usunąć?',

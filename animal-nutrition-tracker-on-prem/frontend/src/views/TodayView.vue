@@ -237,7 +237,7 @@ onMounted(refresh);
       :show-totals="true"
     />
 
-    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" @edit="handleEdit" @delete="handleDelete" />
+    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" :date="effectiveDate" @edit="handleEdit" @delete="handleDelete" />
 
     <button
       type="button"

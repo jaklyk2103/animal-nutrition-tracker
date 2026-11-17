@@ -144,7 +144,7 @@ describe('EntryList', () => {
     expect((wrapper.find('[data-testid="edit-amount-input"]').element as HTMLInputElement).value).toBe('180');
   });
 
-  it('hides edit and delete behind the actions toggle, then shows them with icon and label', async () => {
+  it('hides edit and delete in a dropdown menu opened by the actions toggle, with icon and label', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
     expect(wrapper.find('[data-testid="edit-button"]').exists()).toBe(false);
     await openActions(wrapper, 0);
@@ -152,10 +152,10 @@ describe('EntryList', () => {
     const deleteButton = wrapper.find('[data-testid="delete-button"]');
 
     expect(editButton.find('svg').exists()).toBe(true);
-    expect(editButton.attributes('aria-label')).toBe('Edit');
+    expect(editButton.attributes('role')).toBe('menuitem');
     expect(editButton.text()).toBe('Edit');
     expect(deleteButton.find('svg').exists()).toBe(true);
-    expect(deleteButton.attributes('aria-label')).toBe('Delete');
+    expect(wrapper.find('[data-testid="entry-actions"]').attributes('role')).toBe('menu');
     expect(deleteButton.text()).toBe('Delete');
     await openActions(wrapper, 0);
     expect(wrapper.find('[data-testid="edit-button"]').exists()).toBe(false);
@@ -195,7 +195,7 @@ describe('EntryList', () => {
     expect(wrapper.find('[data-testid="delete-confirmation"]').exists()).toBe(false);
   });
 
-  it('cancelling the delete confirmation emits nothing and restores the action buttons', async () => {
+  it('cancelling the delete confirmation emits nothing and closes the menu', async () => {
     const wrapper = mount(EntryList, { props: { entries } });
     await openActions(wrapper, 1);
     await wrapper.find('[data-testid="delete-button"]').trigger('click');
@@ -203,7 +203,43 @@ describe('EntryList', () => {
 
     expect(wrapper.emitted('delete')).toBeUndefined();
     expect(wrapper.find('[data-testid="delete-confirmation"]').exists()).toBe(false);
-    expect(wrapper.findAll('[data-testid="delete-button"]')).toHaveLength(1);
+    expect(wrapper.find('[data-testid="entry-actions"]').exists()).toBe(false);
+  });
+
+  it('introduces the list with a header showing the date and prepared/consumed counts', () => {
+    const wrapper = mount(EntryList, { props: { entries, date: '2026-07-28' } });
+    expect(wrapper.find('[data-testid="entries-header"]').text()).toContain('Entries');
+    expect(wrapper.find('[data-testid="entries-date"]').exists()).toBe(true);
+    const prepared = entries.filter((e) => e.role === 'prepared').length;
+    expect(wrapper.find('[data-testid="entries-prepared-count"]').text()).toBe(`${prepared} prepared`);
+    expect(wrapper.find('[data-testid="entries-consumed-count"]').text()).toBe(`${entries.length - prepared} consumed`);
+  });
+
+  it('shows an empty state inside the section when there are no entries', () => {
+    const wrapper = mount(EntryList, { props: { entries: [] } });
+    expect(wrapper.find('[data-testid="entries-empty"]').exists()).toBe(true);
+  });
+
+  it('closes the dropdown on Escape and on a click outside it', async () => {
+    const wrapper = mount(EntryList, { props: { entries }, attachTo: document.body });
+    await openActions(wrapper, 0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await nextTick();
+    expect(wrapper.find('[data-testid="entry-actions"]').exists()).toBe(false);
+
+    await openActions(wrapper, 0);
+    document.body.click();
+    await nextTick();
+    expect(wrapper.find('[data-testid="entry-actions"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows the delete confirmation in the row, not in the dropdown, once Delete is chosen', async () => {
+    const wrapper = mount(EntryList, { props: { entries } });
+    await openActions(wrapper, 0);
+    await wrapper.find('[data-testid="delete-button"]').trigger('click');
+    expect(wrapper.find('[data-testid="entry-actions"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="delete-confirm-row"]').exists()).toBe(true);
   });
 
   it('only shows the delete confirmation for one row at a time', async () => {
