@@ -13,7 +13,7 @@ import {
   type LabelAmount,
   type SnackAmount,
 } from '../api/client';
-import EntryFormTabs from '../components/EntryFormTabs.vue';
+import EntryComposer from '../components/EntryComposer.vue';
 import DaySummary from '../components/DaySummary.vue';
 import EntryList, { type ListEntry } from '../components/EntryList.vue';
 import { useEntryEditing } from '../composables/useEntryEditing';
@@ -27,10 +27,14 @@ import {
 } from '../dayFinish';
 import CheckIcon from '../components/icons/CheckIcon.vue';
 import XMarkIcon from '../components/icons/XMarkIcon.vue';
+import PlusIcon from '../components/icons/PlusIcon.vue';
 import type { SubmitStatus } from '../components/EntryForm.vue';
 
 const STATUS_RESET_DELAY_MS = 2500;
+// Leaves the success tick visible for a moment before the composer closes itself.
+const SUCCESS_CLOSE_DELAY_MS = 700;
 
+const composerOpen = ref(false);
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
 const todayDrink = ref<LabelAmount[]>([]);
@@ -127,6 +131,9 @@ async function submit(
     await createEntry(role, { ...payload, day: effectiveDate.value });
     await refresh();
     settleSubmitStatus(role, 'success');
+    setTimeout(() => {
+      composerOpen.value = false;
+    }, SUCCESS_CLOSE_DELAY_MS);
   } catch (err) {
     error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
     settleSubmitStatus(role, 'error');
@@ -155,7 +162,7 @@ onMounted(refresh);
 
 <template>
   <div class="space-y-4">
-    <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
+    <p v-if="error && !composerOpen" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
     <div
       v-if="isDayFinished"
@@ -230,14 +237,28 @@ onMounted(refresh);
       :show-totals="true"
     />
 
-    <EntryFormTabs
+    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" @edit="handleEdit" @delete="handleDelete" />
+
+    <button
+      type="button"
+      data-testid="new-entry-fab"
+      :aria-label="strings.composer.add"
+      :title="strings.composer.add"
+      class="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 active:bg-indigo-800 bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] md:bottom-6 md:right-6"
+      @click="composerOpen = true"
+    >
+      <PlusIcon />
+    </button>
+
+    <EntryComposer
+      v-if="composerOpen"
+      :error="error"
       :label-options-by-type="labelOptionsByType"
       :context-hint-by-type="contextHintByType"
       :prepared-status="preparedStatus"
       :consumed-status="consumedStatus"
-      @submit="(role, payload) => submit(role, payload)"
+      @close="composerOpen = false"
+      @submit="submit"
     />
-
-    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" @edit="handleEdit" @delete="handleDelete" />
   </div>
 </template>

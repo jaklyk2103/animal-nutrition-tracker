@@ -37,6 +37,10 @@ async function mountLoadedTodayView() {
   return wrapper;
 }
 
+async function openComposer(wrapper: ReturnType<typeof mount>) {
+  await wrapper.find('[data-testid="new-entry-fab"]').trigger('click');
+}
+
 async function finishDayViaConfirmation(wrapper: ReturnType<typeof mount>) {
   await wrapper.find('[data-testid="finish-day-button"]').trigger('click');
   await wrapper.find('[data-testid="confirm-finish-day-button"]').trigger('click');
@@ -52,6 +56,7 @@ async function submitPreparedEntry(wrapper: ReturnType<typeof mount>) {
     role: 'prepared',
     nettoWeightGrams: 50,
   });
+  await openComposer(wrapper);
   const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
   await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
   await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
@@ -120,6 +125,7 @@ describe('TodayView', () => {
       nettoWeightGrams: 50,
     });
 
+    await openComposer(wrapper);
     const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
     await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
     await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
@@ -129,6 +135,45 @@ describe('TodayView', () => {
     expect(wrapper.find('[data-testid="entry-row-skeleton"]').exists()).toBe(false);
     await flushPromises();
     expect(wrapper.find('[data-testid="entry-row-skeleton"]').exists()).toBe(false);
+  });
+
+  it('hides the entry form until the + button is pressed, and closes it from the sheet', async () => {
+    const wrapper = await mountLoadedTodayView();
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(false);
+
+    await openComposer(wrapper);
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="entry-kind-picker"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="bottom-sheet-close"]').trigger('click');
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(false);
+  });
+
+  it('closes the composer shortly after an entry is saved', async () => {
+    vi.useFakeTimers();
+    const wrapper = await mountLoadedTodayView();
+    await openComposer(wrapper);
+    await submitPreparedEntry(wrapper);
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('keeps the composer open and shows the error inside it when saving fails', async () => {
+    const wrapper = await mountLoadedTodayView();
+    vi.mocked(createEntry).mockRejectedValue(new Error('boom'));
+    await openComposer(wrapper);
+    const panel = wrapper.find('[data-testid="prepared-panel"]');
+    await panel.find('[data-testid="description-input"]').setValue('Dry food');
+    await panel.find('[data-testid="amount-input"]').setValue('50');
+    await panel.find('[data-testid="time-input"]').setValue('20:00');
+    await panel.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="composer-error"]').text()).toContain('boom');
+    expect(wrapper.find('[data-testid="prepared-panel"]').exists()).toBe(true);
   });
 
   it('sends today as the entry day when the day is not finished', async () => {
@@ -243,6 +288,7 @@ describe('TodayView', () => {
     const createEntryDeferred = createDeferred<Entry>();
     vi.mocked(createEntry).mockReturnValue(createEntryDeferred.promise);
 
+    await openComposer(wrapper);
     const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
     await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
     await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
@@ -302,6 +348,7 @@ describe('TodayView', () => {
     });
     await flushPromises();
 
+    await openComposer(wrapper);
     const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
     await tabs[1].trigger('click');
     const consumedPanel = wrapper.find('[data-testid="consumed-panel"]');
@@ -330,6 +377,7 @@ describe('TodayView', () => {
     await flushPromises();
     vi.mocked(createEntry).mockRejectedValue(new Error('boom'));
 
+    await openComposer(wrapper);
     const tabs = wrapper.findAll('[data-testid="entry-form-tab"]');
     await tabs[1].trigger('click');
     const consumedPanel = wrapper.find('[data-testid="consumed-panel"]');
@@ -345,14 +393,14 @@ describe('TodayView', () => {
   it('clears the status back to idle a couple seconds after it settles', async () => {
     vi.useFakeTimers();
     const wrapper = await mountLoadedTodayView();
+    await openComposer(wrapper);
     await submitPreparedEntry(wrapper);
-
-    const preparedPanel = wrapper.find('[data-testid="prepared-panel"]');
-    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="prepared-panel"] [data-testid="status-success"]').exists()).toBe(true);
 
     await vi.advanceTimersByTimeAsync(3000);
+    await openComposer(wrapper);
 
-    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="prepared-panel"] [data-testid="status-success"]').exists()).toBe(false);
     vi.useRealTimers();
   });
 

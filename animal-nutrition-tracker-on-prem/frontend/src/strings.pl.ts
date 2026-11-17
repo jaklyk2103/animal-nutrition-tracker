@@ -120,6 +120,11 @@ export const pl: Strings = {
     save: 'Zapisz',
     cancel: 'Anuluj',
   },
+  composer: {
+    title: 'Nowy wpis',
+    nutrition: 'Żywienie',
+    add: 'Dodaj wpis',
+  },
   roles: {
     prepared: 'Przygotowane',
     consumed: 'Spożyte',

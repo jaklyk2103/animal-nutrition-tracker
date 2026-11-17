@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { strings } from '../strings';
 import XMarkIcon from './icons/XMarkIcon.vue';
 
-defineProps<{ title: string }>();
+defineProps<{ title: string; tall?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 function onKeydown(event: KeyboardEvent): void {
@@ -20,7 +20,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
       role="dialog"
       aria-modal="true"
       :aria-label="title"
-      class="relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-4 shadow-xl md:rounded-2xl"
+      :class="tall ? 'max-h-[92vh] min-h-[70vh]' : 'max-h-[85vh]'"
+      class="relative w-full max-w-md overflow-y-auto rounded-t-2xl bg-white px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-4 shadow-xl md:rounded-2xl"
     >
       <div class="mb-3 flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-900">{{ title }}</h2>

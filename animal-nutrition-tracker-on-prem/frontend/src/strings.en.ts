@@ -118,6 +118,11 @@ export const en = {
     save: 'Save',
     cancel: 'Cancel',
   },
+  composer: {
+    title: 'New entry',
+    nutrition: 'Nutrition',
+    add: 'Add entry',
+  },
   roles: {
     prepared: 'Prepared',
     consumed: 'Consumed',
