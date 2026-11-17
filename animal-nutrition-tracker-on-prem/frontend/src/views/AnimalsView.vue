@@ -21,6 +21,7 @@ import {
 } from '../animals/store';
 import AnimalAvatar from '../components/AnimalAvatar.vue';
 import AnimalFormSheet from '../components/AnimalFormSheet.vue';
+import PencilSquareIcon from '../components/icons/PencilSquareIcon.vue';
 import ShareSheet from '../components/ShareSheet.vue';
 
 const router = useRouter();
@@ -208,14 +209,6 @@ onMounted(refreshAnimals);
               {{ animal.role === 'owner' ? strings.animals.owner : strings.animals.member }} · {{ peopleLabel(animal) }}
             </div>
           </div>
-          <button
-            type="button"
-            data-testid="animal-edit"
-            class="min-h-10 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
-            @click="editing = animal"
-          >
-            {{ strings.animals.edit }}
-          </button>
         </div>
         <div class="mt-3 flex gap-2">
           <button
@@ -238,6 +231,15 @@ onMounted(refreshAnimals);
             @click="sharing = animal"
           >
             {{ strings.animals.share }}
+          </button>
+          <button
+            type="button"
+            data-testid="animal-edit"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            @click="editing = animal"
+          >
+            <PencilSquareIcon />
+            {{ strings.animals.edit }}
           </button>
         </div>
       </li>
