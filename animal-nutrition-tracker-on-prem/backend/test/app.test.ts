@@ -107,6 +107,16 @@ describe('entries', () => {
     await post('prepared', { type: 'FOOD', description: 'x', nettoWeightGrams: 1, day: '10-03-2026' }).expect(400);
   });
 
+  it('accepts a fractional pieceCount when editing a snack entry', async () => {
+    await post('consumed', { type: 'SNACK', description: 'dentabite', pieceCount: 1 }).expect(201);
+    const patched = await request(ctx.app)
+      .patch(`${base}/entries/consumed/id-1`)
+      .set(ctx.auth)
+      .send({ type: 'SNACK', description: 'dentabite', pieceCount: 0.75 })
+      .expect(200);
+    expect(patched.body.pieceCount).toBe(0.75);
+  });
+
   it('updates and deletes entries, returning 404 for unknown ids', async () => {
     await post('prepared', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
     const patched = await request(ctx.app)

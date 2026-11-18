@@ -11,9 +11,11 @@ export function useEntryEditing(refresh: () => Promise<void>, onError: (message:
         timestamp: submission.timestamp,
       };
       const payload =
-        submission.grossWeightGrams !== undefined
-          ? { ...base, grossWeightGrams: submission.grossWeightGrams }
-          : { ...base, nettoWeightGrams: submission.nettoWeightGrams };
+        submission.pieceCount !== undefined
+          ? { ...base, pieceCount: submission.pieceCount }
+          : submission.grossWeightGrams !== undefined
+            ? { ...base, grossWeightGrams: submission.grossWeightGrams }
+            : { ...base, nettoWeightGrams: submission.nettoWeightGrams };
       await apiUpdateEntry(submission.role as Role, submission.id, payload);
       await refresh();
     } catch (err) {
