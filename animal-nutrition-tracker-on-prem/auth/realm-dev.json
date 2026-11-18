@@ -1,6 +1,7 @@
 {
   "realm": "animal-nutrition-tracker",
   "enabled": true,
+  "sslRequired": "none",
   "clients": [
     {
       "clientId": "animal-nutrition-tracker-frontend",
