@@ -158,7 +158,6 @@ function saveEdit(entry: ListEntry) {
             {{ consumedCount }} {{ strings.entryList.consumedCount }}
           </span>
         </template>
-        <span class="ml-auto font-medium text-slate-600">{{ strings.entryList.newestFirst }}</span>
       </div>
     </div>
     <ul data-testid="entry-list">
@@ -249,8 +248,10 @@ function saveEdit(entry: ListEntry) {
             </div>
           </div>
           <div class="shrink-0 text-right" data-testid="entry-amount">
-            <div class="text-xl font-bold leading-[22px] tabular-nums text-slate-900">{{ amountOf(entry).value }}</div>
-            <div class="text-[11px] font-semibold text-slate-600">{{ amountOf(entry).unit }}</div>
+            <span>
+              <span class="text-xl font-bold leading-[22px] tabular-nums text-slate-900">{{ amountOf(entry).value }}</span>
+              <span class="text-[11px] font-semibold text-slate-600">{{ amountOf(entry).unit }}</span>
+            </span>
             <div v-if="amountOf(entry).sub" class="text-[11px] text-slate-500">{{ amountOf(entry).sub }}</div>
           </div>
           <div class="relative -mr-1 shrink-0" data-entry-menu>
