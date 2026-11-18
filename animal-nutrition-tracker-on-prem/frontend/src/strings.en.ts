@@ -82,6 +82,7 @@ export const en = {
     mostRecentPrepared: 'Most recent',
   },
   summary: {
+    today: "Today",
     food: 'Food',
     drink: 'Drink',
     noneLogged: 'None logged',

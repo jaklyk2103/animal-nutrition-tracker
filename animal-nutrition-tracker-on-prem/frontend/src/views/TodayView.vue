@@ -229,6 +229,7 @@ onMounted(refresh);
     </button>
 
     <DaySummary
+      :heading="strings.summary.today"
       :factors="selectedAnimal?.factors"
       :food="todayFood"
       :drink="todayDrink"

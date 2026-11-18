@@ -84,6 +84,7 @@ export const pl: Strings = {
     mostRecentPrepared: 'Ostatnio',
   },
   summary: {
+    today: 'Dzisiaj',
     food: 'Jedzenie',
     drink: 'Napój',
     noneLogged: 'Brak wpisów',
