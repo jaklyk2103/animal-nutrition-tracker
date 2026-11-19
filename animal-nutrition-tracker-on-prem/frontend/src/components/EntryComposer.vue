@@ -12,7 +12,6 @@ import KindIcon from './icons/KindIcon.vue';
  * ENTRY_KINDS plus whatever fields its form needs.
  */
 defineOptions({ inheritAttrs: false });
-defineProps<{ error?: string }>();
 const emit = defineEmits<{ close: [] }>();
 
 const chosen = ref<KindId | null>(null);
@@ -26,10 +25,6 @@ const title = computed(() => (chosen.value ? strings.composer.kinds[chosen.value
 
 <template>
   <BottomSheet :title="title" tall :back="chosen !== null" @close="emit('close')" @back="chosen = null">
-    <p v-if="error" data-testid="composer-error" class="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-      {{ error }}
-    </p>
-
     <EntryForm v-if="chosen" :key="chosen" :kind="chosen" v-bind="$attrs" />
 
     <div v-else class="space-y-6" data-testid="entry-kind-picker">

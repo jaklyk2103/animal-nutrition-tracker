@@ -121,6 +121,7 @@ export const pl: Strings = {
     preparedCount: 'przygotowane',
     consumedCount: 'spożyte',
     excretedCount: 'toaleta',
+    status: { pending: 'Zapisywanie', success: 'Zapisano', error: 'Nie zapisano' },
     newestFirst: 'Najnowsze na górze',
     empty: 'Brak wpisów. Dotknij +, aby dodać.',
     edit: 'Edytuj',

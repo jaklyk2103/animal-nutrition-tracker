@@ -119,6 +119,7 @@ export const en = {
     preparedCount: 'prepared',
     consumedCount: 'consumed',
     excretedCount: 'toilet',
+    status: { pending: 'Saving', success: 'Saved', error: 'Not saved' },
     newestFirst: 'Newest first',
     empty: 'No entries yet. Tap + to add one.',
     edit: 'Edit',

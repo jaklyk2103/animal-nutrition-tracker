@@ -56,18 +56,10 @@ describe('EntryComposer', () => {
     expect(onSubmit).toHaveBeenCalledWith('excreted', { type: 'POOP', description: '', timestamp: expect.any(String) });
   });
 
-  it('hands the label options and the status to the form', async () => {
-    const wrapper = mountComposer({ status: 'pending' });
+  it('hands the label options to the form', async () => {
+    const wrapper = mountComposer();
     await wrapper.find('[data-testid="kind-ate"]').trigger('click');
     expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['Dry food']);
-    expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(true);
-  });
-
-  it('shows an error above the picker or the form', async () => {
-    const wrapper = mountComposer({ error: 'Boom' });
-    expect(wrapper.find('[data-testid="composer-error"]').text()).toBe('Boom');
-    await wrapper.find('[data-testid="kind-pee"]').trigger('click');
-    expect(wrapper.find('[data-testid="composer-error"]').text()).toBe('Boom');
   });
 
   it('closes on Escape, and Escape in the time picker closes only the picker', async () => {

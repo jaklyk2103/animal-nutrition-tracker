@@ -5,11 +5,7 @@ import { localDateString, localTimeString, combineLocalDateAndTime, type EntryTy
 import { SNACK_CATALOG, kcalPerPieceFor } from '../snackCatalog';
 import { LOOK_CLASSES, TOILET_ROLE, TOILET_TYPE, type KindId } from '../entryKinds';
 import KindIcon from './icons/KindIcon.vue';
-import CheckIcon from './icons/CheckIcon.vue';
-import XMarkIcon from './icons/XMarkIcon.vue';
 import TimeSheet from './TimeSheet.vue';
-
-export type SubmitStatus = 'idle' | 'pending' | 'success' | 'error';
 
 export interface SubmitPayload {
   type: EntryType;
@@ -31,13 +27,11 @@ const props = withDefaults(
     kind: KindId;
     labelOptionsByType?: Partial<Record<EntryType, string[]>>;
     contextHintByType?: Partial<Record<EntryType, string>>;
-    status?: SubmitStatus;
     earlierToilet?: EarlierToiletEntry[];
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
-    status: 'idle',
     earlierToilet: () => [],
   }
 );
@@ -87,7 +81,6 @@ function choose(item: { type: EntryType; description: string }) {
 const amountNumber = computed(() => Number(amount.value));
 const amountValid = computed(() => amount.value !== '' && Number.isFinite(amountNumber.value) && amountNumber.value > 0);
 const canSubmit = computed(() => {
-  if (props.status === 'pending') return false;
   if (isToilet.value) return true;
   return chosen.value !== null && amountValid.value;
 });
@@ -258,9 +251,6 @@ function timeOf(timestamp: string): string {
         :disabled="!canSubmit"
         class="flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 text-base font-bold text-white disabled:opacity-50"
       >
-        <span v-if="status === 'pending'" data-testid="status-spinner" class="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white"></span>
-        <CheckIcon v-else-if="status === 'success'" data-testid="status-success" />
-        <XMarkIcon v-else-if="status === 'error'" data-testid="status-error" />
         {{ strings.composer.log[kind] }}
       </button>
     </div>

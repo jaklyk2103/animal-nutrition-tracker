@@ -370,4 +370,21 @@ describe('EntryList', () => {
       expect(wrapper.emitted('delete')?.[0]).toEqual([{ role: 'excreted', id: 't1' }]);
     });
   });
+  describe('save status', () => {
+    const header = (status: 'idle' | 'pending' | 'success' | 'error') =>
+      mount(EntryList, { props: { entries, status } }).find('[data-testid="entries-header"]');
+
+    it('shows nothing when idle', () => {
+      const h = header('idle');
+      expect(h.find('[data-testid="status-spinner"]').exists()).toBe(false);
+      expect(h.find('[data-testid="status-success"]').exists()).toBe(false);
+      expect(h.find('[data-testid="status-error"]').exists()).toBe(false);
+    });
+
+    it('shows a spinner, a tick or a cross in the heading', () => {
+      expect(header('pending').find('[data-testid="status-spinner"]').exists()).toBe(true);
+      expect(header('success').find('[data-testid="status-success"]').exists()).toBe(true);
+      expect(header('error').find('[data-testid="status-error"]').exists()).toBe(true);
+    });
+  });
 });

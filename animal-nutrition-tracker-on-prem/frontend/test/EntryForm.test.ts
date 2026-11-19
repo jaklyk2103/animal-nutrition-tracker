@@ -193,20 +193,6 @@ describe('EntryForm', () => {
   });
 
   describe('status', () => {
-    it('shows a spinner and blocks submitting while pending', () => {
-      const wrapper = mountForm('pee', { status: 'pending' });
-      expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="submit-button"]').attributes('disabled')).toBeDefined();
-    });
-
-    it('shows a cross on error', () => {
-      expect(mountForm('pee', { status: 'error' }).find('[data-testid="status-error"]').exists()).toBe(true);
-    });
-
-    it('shows a tick on success', () => {
-      expect(mountForm('pee', { status: 'success' }).find('[data-testid="status-success"]').exists()).toBe(true);
-    });
-
     it('labels the button after what is being logged', () => {
       expect(mountForm('pee').find('[data-testid="submit-button"]').text()).toBe('Log pee');
       expect(mountForm('ate').find('[data-testid="submit-button"]').text()).toBe('Log eaten');

@@ -28,11 +28,10 @@ import {
 import CheckIcon from '../components/icons/CheckIcon.vue';
 import XMarkIcon from '../components/icons/XMarkIcon.vue';
 import PlusIcon from '../components/icons/PlusIcon.vue';
-import type { EarlierToiletEntry, SubmitPayload, SubmitStatus } from '../components/EntryForm.vue';
+import type { EarlierToiletEntry, SubmitPayload } from '../components/EntryForm.vue';
+import type { SubmitStatus } from '../components/EntryList.vue';
 
 const STATUS_RESET_DELAY_MS = 2500;
-// Leaves the success tick visible for a moment before the composer closes itself.
-const SUCCESS_CLOSE_DELAY_MS = 700;
 
 const composerOpen = ref(false);
 const entries = ref<Entry[]>([]);
@@ -117,15 +116,14 @@ function settleSubmitStatus(status: SubmitStatus) {
 }
 
 async function submit(role: Role, payload: SubmitPayload) {
+  // The form goes away at once; the request's progress shows in the entries heading.
+  composerOpen.value = false;
   submitStatus.value = 'pending';
   try {
     error.value = '';
     await createEntry(role, { ...payload, day: effectiveDate.value });
     await refresh();
     settleSubmitStatus('success');
-    setTimeout(() => {
-      composerOpen.value = false;
-    }, SUCCESS_CLOSE_DELAY_MS);
   } catch (err) {
     error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
     settleSubmitStatus('error');
@@ -154,7 +152,7 @@ onMounted(refresh);
 
 <template>
   <div class="space-y-4">
-    <p v-if="error && !composerOpen" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
+    <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
     <div
       v-if="isDayFinished"
@@ -230,7 +228,7 @@ onMounted(refresh);
       :show-totals="true"
     />
 
-    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" :date="effectiveDate" @edit="handleEdit" @delete="handleDelete" />
+    <EntryList :entries="(entries as ListEntry[])" :loading="entriesLoading" :date="effectiveDate" :status="submitStatus" @edit="handleEdit" @delete="handleDelete" />
 
     <button
       type="button"
@@ -245,10 +243,8 @@ onMounted(refresh);
 
     <EntryComposer
       v-if="composerOpen"
-      :error="error"
       :label-options-by-type="labelOptionsByType"
       :context-hint-by-type="contextHintByType"
-      :status="submitStatus"
       :earlier-toilet="earlierToilet"
       @close="composerOpen = false"
       @submit="submit"

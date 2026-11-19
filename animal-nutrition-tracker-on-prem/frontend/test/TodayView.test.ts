@@ -149,18 +149,14 @@ describe('TodayView', () => {
     expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(false);
   });
 
-  it('closes the composer shortly after an entry is saved', async () => {
-    vi.useFakeTimers();
+  it('closes the composer as soon as an entry is submitted', async () => {
     const wrapper = await mountLoadedTodayView();
+    vi.mocked(createEntry).mockReturnValue(new Promise(() => {}));
     await submitPreparedEntry(wrapper);
-    expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(true);
-
-    await vi.advanceTimersByTimeAsync(1000);
     expect(wrapper.find('[data-testid="bottom-sheet"]').exists()).toBe(false);
-    vi.useRealTimers();
   });
 
-  it('keeps the composer open and shows the error inside it when saving fails', async () => {
+  it('closes the composer at once and shows the error on the page when saving fails', async () => {
     const wrapper = await mountLoadedTodayView();
     vi.mocked(createEntry).mockRejectedValue(new Error('boom'));
     await openComposer(wrapper);
@@ -171,8 +167,9 @@ describe('TodayView', () => {
     await panel.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="composer-error"]').text()).toContain('boom');
-    expect(wrapper.find('form').exists()).toBe(true);
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(wrapper.text()).toContain('boom');
+    expect(wrapper.find('[data-testid="status-error"]').exists()).toBe(true);
   });
 
   it('sends today as the entry day when the day is not finished', async () => {
@@ -295,7 +292,8 @@ describe('TodayView', () => {
     await preparedPanel.find('form').trigger('submit.prevent');
     await nextTick();
 
-    expect(preparedPanel.find('[data-testid="status-spinner"]').exists()).toBe(true);
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="entries-header"] [data-testid="status-spinner"]').exists()).toBe(true);
 
     createEntryDeferred.resolve({
       id: '1',
@@ -307,8 +305,8 @@ describe('TodayView', () => {
     });
     await flushPromises();
 
-    expect(preparedPanel.find('[data-testid="status-success"]').exists()).toBe(true);
-    expect(preparedPanel.find('[data-testid="status-spinner"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="entries-header"] [data-testid="status-success"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(false);
   });
 
   it('folds snack calories from the summary into the day totals', async () => {

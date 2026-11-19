@@ -10,6 +10,8 @@ import TrashIcon from './icons/TrashIcon.vue';
 import CheckIcon from './icons/CheckIcon.vue';
 import XMarkIcon from './icons/XMarkIcon.vue';
 
+export type SubmitStatus = 'idle' | 'pending' | 'success' | 'error';
+
 export interface ListEntry {
   id: string;
   timestamp: string;
@@ -32,7 +34,10 @@ export interface EditSubmission {
   pieceCount?: number;
 }
 
-const props = withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean; date?: string }>(), { loading: false });
+const props = withDefaults(defineProps<{ entries: ListEntry[]; loading?: boolean; date?: string; status?: SubmitStatus }>(), {
+  loading: false,
+  status: 'idle',
+});
 const emit = defineEmits<{
   edit: [submission: EditSubmission];
   delete: [payload: { role: string; id: string }];
@@ -157,7 +162,14 @@ function saveEdit(entry: ListEntry) {
   <section class="rounded-xl border border-slate-200 bg-white shadow-sm" data-testid="entries-section">
     <div class="space-y-2 rounded-t-xl border-b border-slate-200 bg-slate-100 px-4 py-3" data-testid="entries-header">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 class="text-[17px] font-bold leading-6 text-slate-900">{{ strings.entryList.title }}</h2>
+        <h2 class="flex items-center gap-2 text-[17px] font-bold leading-6 text-slate-900">
+          {{ strings.entryList.title }}
+          <span role="status" class="flex h-5 w-5 items-center justify-center" :aria-label="status === 'idle' ? undefined : strings.entryList.status[status]">
+            <span v-if="status === 'pending'" data-testid="status-spinner" class="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600"></span>
+            <CheckIcon v-else-if="status === 'success'" data-testid="status-success" class="text-emerald-600" />
+            <XMarkIcon v-else-if="status === 'error'" data-testid="status-error" class="text-red-600" />
+          </span>
+        </h2>
         <span v-if="dateLabel" class="text-[13px] font-medium text-slate-600" data-testid="entries-date">{{ dateLabel }}</span>
       </div>
       <div class="flex items-center gap-4 text-[13px] font-semibold">
