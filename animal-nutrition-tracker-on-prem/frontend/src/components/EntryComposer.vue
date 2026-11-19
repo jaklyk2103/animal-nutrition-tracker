@@ -1,45 +1,56 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue';
+import { computed, ref } from 'vue';
 import { strings } from '../strings';
+import { ENTRY_KINDS, LOOK_CLASSES, type KindId } from '../entryKinds';
 import BottomSheet from './BottomSheet.vue';
-import EntryFormTabs from './EntryFormTabs.vue';
+import EntryForm from './EntryForm.vue';
+import KindIcon from './icons/KindIcon.vue';
 
 /**
- * The "new entry" modal. Each kind of record the app can log (today only nutrition) is one
- * item in `kinds`; a kind picker appears as soon as there is more than one, so adding e.g.
- * excretion later means adding an item here and a form component, not reworking the modal.
+ * The "new entry" modal. It opens on a picker of everything that can be logged, grouped (food and
+ * drink, toilet); choosing a tile shows the form for it. A new kind of record is one more item in
+ * ENTRY_KINDS plus whatever fields its form needs.
  */
-type EntryKind = { id: string; label: string; component: Component };
-
 defineOptions({ inheritAttrs: false });
 defineProps<{ error?: string }>();
 const emit = defineEmits<{ close: [] }>();
 
-// Everything else (props and listeners such as onSubmit) is handed to the active kind's form.
-const kinds: EntryKind[] = [{ id: 'nutrition', label: strings.composer.nutrition, component: EntryFormTabs }];
-const activeKind = ref(kinds[0].id);
-const active = computed(() => kinds.find((k) => k.id === activeKind.value) ?? kinds[0]);
+const chosen = ref<KindId | null>(null);
+
+const groups = computed(() => [
+  { id: 'nutrition', label: strings.composer.groupNutrition, kinds: ENTRY_KINDS.filter((k) => k.group === 'nutrition') },
+  { id: 'toilet', label: strings.composer.groupToilet, kinds: ENTRY_KINDS.filter((k) => k.group === 'toilet') },
+]);
+const title = computed(() => (chosen.value ? strings.composer.kinds[chosen.value] : strings.composer.title));
 </script>
 
 <template>
-  <BottomSheet :title="strings.composer.title" tall @close="emit('close')">
+  <BottomSheet :title="title" tall :back="chosen !== null" @close="emit('close')" @back="chosen = null">
     <p v-if="error" data-testid="composer-error" class="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ error }}
     </p>
-    <div v-if="kinds.length > 1" class="mb-4 flex gap-2" role="tablist" data-testid="entry-kind-picker">
-      <button
-        v-for="kind in kinds"
-        :key="kind.id"
-        type="button"
-        role="tab"
-        :aria-selected="activeKind === kind.id"
-        class="min-h-11 flex-1 rounded-lg border px-3 text-sm font-semibold"
-        :class="activeKind === kind.id ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-700'"
-        @click="activeKind = kind.id"
-      >
-        {{ kind.label }}
-      </button>
+
+    <EntryForm v-if="chosen" :key="chosen" :kind="chosen" v-bind="$attrs" />
+
+    <div v-else class="space-y-6" data-testid="entry-kind-picker">
+      <section v-for="group in groups" :key="group.id" :data-testid="`kind-group-${group.id}`">
+        <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-600">{{ group.label }}</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            v-for="kind in group.kinds"
+            :key="kind.id"
+            type="button"
+            :data-testid="`kind-${kind.id}`"
+            class="flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-300 bg-white p-3.5 text-left hover:bg-slate-50 active:bg-slate-100"
+            @click="chosen = kind.id"
+          >
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl" :class="LOOK_CLASSES[kind.look]">
+              <KindIcon :look="kind.look" />
+            </span>
+            <span class="text-[15px] font-bold text-slate-900">{{ strings.composer.kinds[kind.id] }}</span>
+          </button>
+        </div>
+      </section>
     </div>
-    <component :is="active.component" v-bind="$attrs" />
   </BottomSheet>
 </template>

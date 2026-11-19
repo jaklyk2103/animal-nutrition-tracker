@@ -117,6 +117,39 @@ describe('entries', () => {
     expect(patched.body.pieceCount).toBe(0.75);
   });
 
+  describe('excretion entries', () => {
+    it('logs pee and poop as a bare event at the given time', async () => {
+      const created = await post('excreted', { type: 'PEE', timestamp: '2026-03-10T08:15:00.000Z' }).expect(201);
+      expect(created.body).toMatchObject({ id: 'id-1', type: 'PEE', description: '', timestamp: '2026-03-10T08:15:00.000Z' });
+      await post('excreted', { type: 'POOP' }).expect(201);
+      const list = await request(ctx.app).get(`${base}/entries?date=2026-03-10`).set(ctx.auth);
+      expect(list.body.map((e: { role: string; type: string }) => [e.role, e.type]).sort()).toEqual([
+        ['excreted', 'PEE'],
+        ['excreted', 'POOP'],
+      ]);
+    });
+
+    it('rejects nutrition types, amounts and descriptions mix-ups', async () => {
+      await post('excreted', { type: 'FOOD' }).expect(400);
+      await post('excreted', { type: 'PEE', nettoWeightGrams: 5 }).expect(400);
+      await post('excreted', { type: 'PEE', pieceCount: 1 }).expect(400);
+      await post('prepared', { type: 'PEE', description: 'x', nettoWeightGrams: 5 }).expect(400);
+      await post('consumed', { type: 'POOP', description: 'x', nettoWeightGrams: 5 }).expect(400);
+    });
+
+    it('can change the time and delete, and is left out of the consumption summary', async () => {
+      await post('excreted', { type: 'POOP', timestamp: '2026-03-10T08:15:00.000Z' }).expect(201);
+      const patched = await request(ctx.app)
+        .patch(`${base}/entries/excreted/id-1`)
+        .set(ctx.auth)
+        .send({ type: 'POOP', timestamp: '2026-03-10T09:00:00.000Z' })
+        .expect(200);
+      expect(patched.body.timestamp).toBe('2026-03-10T09:00:00.000Z');
+      expect((await request(ctx.app).get(`${base}/summary`).set(ctx.auth)).body).toEqual([]);
+      await request(ctx.app).delete(`${base}/entries/excreted/id-1`).set(ctx.auth).expect(204);
+    });
+  });
+
   it('updates and deletes entries, returning 404 for unknown ids', async () => {
     await post('prepared', { type: 'FOOD', description: 'Wet', nettoWeightGrams: 80 }).expect(201);
     const patched = await request(ctx.app)

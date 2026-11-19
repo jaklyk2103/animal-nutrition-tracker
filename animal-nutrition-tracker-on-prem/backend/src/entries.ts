@@ -1,10 +1,13 @@
 import type { EntryRepository } from './repository';
 
-export const ROLES = ['prepared', 'consumed'] as const;
+export const ROLES = ['prepared', 'consumed', 'excreted'] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Nutrition entry types: what was prepared or consumed. */
 export const TYPES = ['FOOD', 'DRINK', 'SNACK'] as const;
-export type EntryType = (typeof TYPES)[number];
+/** Excretion entry types: a bare log that it happened, with no description or amount. */
+export const EXCRETION_TYPES = ['PEE', 'POOP'] as const;
+export type EntryType = (typeof TYPES)[number] | (typeof EXCRETION_TYPES)[number];
 
 export const SNACK_DESCRIPTIONS = ['wątrobka', 'perliczka', 'dentabite'] as const;
 
@@ -61,8 +64,13 @@ export function isValidRole(role: string): role is Role {
   return (ROLES as readonly string[]).includes(role);
 }
 
-export function isValidType(type: unknown): type is EntryType {
+/** Only nutrition types have labels, so label lookups use this rather than isValidEntryType. */
+export function isValidType(type: unknown): type is (typeof TYPES)[number] {
   return (TYPES as readonly unknown[]).includes(type);
+}
+
+function isValidExcretionType(type: unknown): type is (typeof EXCRETION_TYPES)[number] {
+  return (EXCRETION_TYPES as readonly unknown[]).includes(type);
 }
 
 function isValidSnackDescription(description: string): boolean {
@@ -108,6 +116,16 @@ export async function validateEntryPayload(
     string,
     unknown
   >;
+
+  if (role === 'excreted') {
+    if (!isValidExcretionType(type)) {
+      throw new ValidationError('type must be PEE or POOP');
+    }
+    if (nettoWeightGrams !== undefined || grossWeightGrams !== undefined || pieceCount !== undefined) {
+      throw new ValidationError('excretion entries cannot have an amount');
+    }
+    return { type, description: '' };
+  }
 
   if (!isValidType(type)) {
     throw new ValidationError('type must be FOOD, DRINK or SNACK');

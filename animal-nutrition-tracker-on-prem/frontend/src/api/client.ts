@@ -21,8 +21,11 @@ export function combineLocalDateAndTime(dateStr: string, timeStr: string): strin
   return new Date(year, month - 1, day, hours, minutes).toISOString();
 }
 
-export type EntryType = 'FOOD' | 'DRINK' | 'SNACK';
-export type Role = 'prepared' | 'consumed';
+export type EntryType = 'FOOD' | 'DRINK' | 'SNACK' | 'PEE' | 'POOP';
+/** What the animal's log row is: nutrition is prepared or consumed, excretion is a bare event. */
+export type Role = 'prepared' | 'consumed' | 'excreted';
+/** Entry types that carry a label and an amount, as opposed to PEE and POOP. */
+export type NutritionType = 'FOOD' | 'DRINK' | 'SNACK';
 
 export interface EntryPayload {
   type: EntryType;
@@ -188,7 +191,7 @@ export function getSummary(): Promise<SummaryRow[]> {
   return request<SummaryRow[]>(animalPath(`/summary?${params.toString()}`));
 }
 
-export function getLabels(type: EntryType): Promise<string[]> {
+export function getLabels(type: NutritionType): Promise<string[]> {
   return request<string[]>(animalPath(`/labels?type=${type}`));
 }
 

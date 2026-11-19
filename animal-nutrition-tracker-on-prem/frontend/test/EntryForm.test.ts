@@ -1,245 +1,216 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import EntryForm from '../src/components/EntryForm.vue';
+import EntryForm, { type SubmitPayload } from '../src/components/EntryForm.vue';
+import type { Role } from '../src/api/client';
+import type { KindId } from '../src/entryKinds';
 
-const FAKE_NOW = new Date(2026, 6, 29, 14, 32);
+const labelOptionsByType = { FOOD: ['Dry food'], DRINK: ['Water'] };
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(FAKE_NOW);
-});
+function mountForm(kind: KindId, props: Record<string, unknown> = {}) {
+  return mount(EntryForm, { props: { kind, labelOptionsByType, ...props } });
+}
 
-afterEach(() => {
-  vi.useRealTimers();
-});
+function lastSubmit(wrapper: ReturnType<typeof mountForm>): [Role, SubmitPayload] {
+  const events = wrapper.emitted('submit') as Array<[Role, SubmitPayload]>;
+  return events[events.length - 1];
+}
+
+async function chip(wrapper: ReturnType<typeof mountForm>, label: string) {
+  await wrapper.findAll('[data-testid="item-chip"]').find((c) => c.text() === label)!.trigger('click');
+}
+
+async function setTimeVia(wrapper: ReturnType<typeof mountForm>, time: string) {
+  await wrapper.find('[data-testid="time-chip"]').trigger('click');
+  await wrapper.findComponent({ name: 'TimeSheet' }).find('[data-testid="time-input"]').setValue(time);
+  await wrapper.findComponent({ name: 'TimeSheet' }).find('[data-testid="time-confirm"]').trigger('click');
+}
+
+function hhmm(timestamp: string): string {
+  const d = new Date(timestamp);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 describe('EntryForm', () => {
-  it('renders a free-text description input for role=prepared', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    expect(wrapper.find('[data-testid="description-input"]').element.tagName).toBe('INPUT');
-  });
+  afterEach(() => vi.useRealTimers());
 
-  it('renders a select for role=consumed, filtered by the selected type', async () => {
-    const wrapper = mount(EntryForm, {
-      props: {
-        role: 'consumed',
-        labelOptionsByType: { FOOD: ['Dry food', 'Wet food'], DRINK: ['Water'] },
-      },
-    });
-    let options = wrapper.findAll('[data-testid="description-input"] option').map((o) => o.text());
-    expect(options).toContain('Dry food');
-    expect(options).not.toContain('Water');
-
-    await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
-    options = wrapper.findAll('[data-testid="description-input"] option').map((o) => o.text());
-    expect(options).toContain('Water');
-    expect(options).not.toContain('Dry food');
-  });
-
-  it('clears the description when switching type invalidates the current selection', async () => {
-    const wrapper = mount(EntryForm, {
-      props: {
-        role: 'consumed',
-        labelOptionsByType: { FOOD: ['Dry food'], DRINK: ['Water'] },
-      },
-    });
-    await wrapper.find('[data-testid="description-input"]').setValue('Dry food');
-    await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
-    expect((wrapper.find('[data-testid="description-input"]').element as HTMLSelectElement).value).toBe('');
-  });
-
-  it('shows the context hint for the currently selected type', async () => {
-    const wrapper = mount(EntryForm, {
-      props: {
-        role: 'consumed',
-        labelOptionsByType: { FOOD: ['Dry food'], DRINK: ['Water'] },
-        contextHintByType: { FOOD: 'Most recent: Dry food (gross 250g)', DRINK: 'Most recent: Water (100g)' },
-      },
-    });
-    expect(wrapper.text()).toContain('Most recent: Dry food (gross 250g)');
-    await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
-    expect(wrapper.text()).toContain('Most recent: Water (100g)');
-  });
-
-  it('defaults the time input to the current local time', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    expect((wrapper.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('14:32');
-  });
-
-  it('defaults to gross-weight mode (checkbox checked) and emits grossWeightGrams with a timestamp', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    expect((wrapper.find('[data-testid="gross-checkbox"]').element as HTMLInputElement).checked).toBe(true);
-
-    await wrapper.find('[data-testid="description-input"]').setValue('Dry food');
-    await wrapper.find('[data-testid="amount-input"]').setValue('250');
-    await wrapper.find('form').trigger('submit');
-
-    expect(wrapper.emitted('submit')).toEqual([
-      [{ type: 'FOOD', description: 'Dry food', timestamp: FAKE_NOW.toISOString(), grossWeightGrams: 250 }],
-    ]);
-  });
-
-  it('emits nettoWeightGrams when the checkbox is unchecked', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
-    await wrapper.find('[data-testid="description-input"]').setValue('Dry food');
-    await wrapper.find('[data-testid="amount-input"]').setValue('30');
-    await wrapper.find('form').trigger('submit');
-
-    expect(wrapper.emitted('submit')).toEqual([
-      [{ type: 'FOOD', description: 'Dry food', timestamp: FAKE_NOW.toISOString(), nettoWeightGrams: 30 }],
-    ]);
-  });
-
-  it('includes the selected type and an overridden time in the emitted payload', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
-    await wrapper.find('[data-testid="description-input"]').setValue('Water');
-    await wrapper.find('[data-testid="amount-input"]').setValue('100');
-    await wrapper.find('[data-testid="time-input"]').setValue('08:00');
-    await wrapper.find('form').trigger('submit');
-
-    const expectedTimestamp = new Date(2026, 6, 29, 8, 0).toISOString();
-    expect(wrapper.emitted('submit')?.[0]).toEqual([
-      { type: 'DRINK', description: 'Water', timestamp: expectedTimestamp, grossWeightGrams: 100 },
-    ]);
-  });
-
-  it('clears description and amount but keeps type and checkbox state after submit', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    await wrapper.find('[data-testid="type-select"]').setValue('DRINK');
-    await wrapper.find('[data-testid="description-input"]').setValue('Water');
-    await wrapper.find('[data-testid="amount-input"]').setValue('100');
-    await wrapper.find('form').trigger('submit');
-
-    expect((wrapper.find('[data-testid="description-input"]').element as HTMLInputElement).value).toBe('');
-    expect((wrapper.find('[data-testid="amount-input"]').element as HTMLInputElement).value).toBe('');
-    expect((wrapper.find('[data-testid="type-select"]').element as HTMLSelectElement).value).toBe('DRINK');
-    expect((wrapper.find('[data-testid="gross-checkbox"]').element as HTMLInputElement).checked).toBe(true);
-  });
-
-  it('resets the time input to a fresh current time after submit, discarding a manual override', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    await wrapper.find('[data-testid="time-input"]').setValue('09:15');
-    await wrapper.find('[data-testid="description-input"]').setValue('Dry food');
-    await wrapper.find('[data-testid="amount-input"]').setValue('50');
-
-    vi.setSystemTime(new Date(2026, 6, 29, 16, 0));
-    await wrapper.find('form').trigger('submit');
-
-    expect(wrapper.emitted('submit')?.[0]).toEqual([
-      {
-        type: 'FOOD',
-        description: 'Dry food',
-        timestamp: new Date(2026, 6, 29, 9, 15).toISOString(),
-        grossWeightGrams: 50,
-      },
-    ]);
-    expect((wrapper.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('16:00');
-  });
-
-  it('does not emit when description or amount is missing', async () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    await wrapper.find('[data-testid="amount-input"]').setValue('50');
-    await wrapper.find('form').trigger('submit');
-    expect(wrapper.emitted('submit')).toBeUndefined();
-  });
-
-  it('shows no status indicator by default', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    expect(wrapper.find('[data-testid="submit-status"]').exists()).toBe(false);
-  });
-
-  it('shows a spinner when status is pending', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'pending' } });
-    expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(true);
-  });
-
-  it('shows a green check icon when status is success', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'success' } });
-    expect(wrapper.find('[data-testid="status-success"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="status-success"]').classes()).toContain('text-green-600');
-  });
-
-  it('shows a red cross icon when status is error', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared', status: 'error' } });
-    expect(wrapper.find('[data-testid="status-error"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="status-error"]').classes()).toContain('text-red-600');
-  });
-
-  it('does not offer the snack type when role=prepared', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'prepared' } });
-    const options = wrapper
-      .findAll('[data-testid="type-select"] option')
-      .map((o) => (o.element as HTMLOptionElement).value);
-    expect(options).not.toContain('SNACK');
-  });
-
-  it('offers the snack type when role=consumed', () => {
-    const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-    const options = wrapper
-      .findAll('[data-testid="type-select"] option')
-      .map((o) => (o.element as HTMLOptionElement).value);
-    expect(options).toContain('SNACK');
-  });
-
-  describe('snack mode', () => {
-    it('hides the gross checkbox and weight input, showing a snack select and piece-count input instead', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-
-      expect(wrapper.find('[data-testid="gross-checkbox"]').exists()).toBe(false);
-      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(false);
-      expect(wrapper.find('[data-testid="description-input"]').element.tagName).toBe('SELECT');
-      expect(wrapper.find('[data-testid="piece-count-input"]').exists()).toBe(true);
-    });
-
-    it('populates the description select from the hardcoded snack catalog', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-
-      const options = wrapper.findAll('[data-testid="description-input"] option').map((o) => o.text());
-      expect(options).toEqual(expect.arrayContaining(['wątrobka', 'perliczka', 'dentabite']));
-    });
-
-    it('shows a live-computed kcal preview based on the selected snack and piece count', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-      await wrapper.find('[data-testid="description-input"]').setValue('wątrobka');
-      await wrapper.find('[data-testid="piece-count-input"]').setValue('2');
-
-      expect(wrapper.find('[data-testid="kcal-preview"]').text()).toContain('12');
-    });
-
-    it('emits a pieceCount payload, supporting fractional values, with no weight fields', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-      await wrapper.find('[data-testid="description-input"]').setValue('dentabite');
-      await wrapper.find('[data-testid="piece-count-input"]').setValue('0.5');
-      await wrapper.find('form').trigger('submit');
-
-      expect(wrapper.emitted('submit')).toEqual([
-        [{ type: 'SNACK', description: 'dentabite', timestamp: FAKE_NOW.toISOString(), pieceCount: 0.5 }],
+  describe('prepared food and drink', () => {
+    it('logs gross weight by default, under a typed label', async () => {
+      const wrapper = mountForm('prepared-food');
+      await wrapper.find('[data-testid="description-input"]').setValue('Wet food');
+      await wrapper.find('[data-testid="amount-input"]').setValue('80');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)).toEqual([
+        'prepared',
+        { type: 'FOOD', description: 'Wet food', timestamp: expect.any(String), grossWeightGrams: 80 },
       ]);
     });
 
-    it('does not emit when a snack entry has no pieceCount', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-      await wrapper.find('[data-testid="description-input"]').setValue('dentabite');
-      await wrapper.find('form').trigger('submit');
-
-      expect(wrapper.emitted('submit')).toBeUndefined();
+    it('logs netto weight once "Bowl + content" is switched off', async () => {
+      const wrapper = mountForm('prepared-drink');
+      await wrapper.find('[data-testid="description-input"]').setValue('Water');
+      await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
+      await wrapper.find('[data-testid="amount-input"]').setValue('150');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toMatchObject({ type: 'DRINK', description: 'Water', nettoWeightGrams: 150 });
     });
 
-    it('shows the gross checkbox and weight input again after switching back to Food', async () => {
-      const wrapper = mount(EntryForm, { props: { role: 'consumed' } });
-      await wrapper.find('[data-testid="type-select"]').setValue('SNACK');
-      await wrapper.find('[data-testid="type-select"]').setValue('FOOD');
+    it('offers recent labels of its own type as chips that fill the label', async () => {
+      const wrapper = mountForm('prepared-food');
+      expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['Dry food']);
+      await chip(wrapper, 'Dry food');
+      expect((wrapper.find('[data-testid="description-input"]').element as HTMLInputElement).value).toBe('Dry food');
+    });
+  });
 
-      expect(wrapper.find('[data-testid="gross-checkbox"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="piece-count-input"]').exists()).toBe(false);
+  describe('ate or drank', () => {
+    it('offers food and drink labels together and takes the type from the chosen one', async () => {
+      const wrapper = mountForm('ate', { contextHintByType: { FOOD: 'Most recent prepared: Dry food (49g)', DRINK: '' } });
+      expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['Dry food', 'Water']);
+      expect(wrapper.find('[data-testid="context-hint"]').text()).toContain('Dry food (49g)');
+      await chip(wrapper, 'Water');
+      await wrapper.find('[data-testid="amount-input"]').setValue('120');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)).toEqual([
+        'consumed',
+        { type: 'DRINK', description: 'Water', timestamp: expect.any(String), grossWeightGrams: 120 },
+      ]);
+    });
+
+    it('does not submit until something is chosen and an amount entered', async () => {
+      const wrapper = mountForm('ate');
+      const submit = wrapper.find('[data-testid="submit-button"]');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await chip(wrapper, 'Dry food');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await wrapper.find('[data-testid="amount-input"]').setValue('0');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await wrapper.find('[data-testid="amount-input"]').setValue('30');
+      expect(submit.attributes('disabled')).toBeUndefined();
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(wrapper.emitted('submit')).toHaveLength(1);
+    });
+  });
+
+  describe('amount stepper', () => {
+    it('steps by one gram and never goes below zero', async () => {
+      const wrapper = mountForm('ate');
+      const input = () => (wrapper.find('[data-testid="amount-input"]').element as HTMLInputElement).value;
+      await wrapper.find('[data-testid="amount-increase"]').trigger('click');
+      await wrapper.find('[data-testid="amount-increase"]').trigger('click');
+      expect(input()).toBe('2');
+      await wrapper.find('[data-testid="amount-decrease"]').trigger('click');
+      await wrapper.find('[data-testid="amount-decrease"]').trigger('click');
+      await wrapper.find('[data-testid="amount-decrease"]').trigger('click');
+      expect(input()).toBe('0');
+    });
+  });
+
+  describe('snack', () => {
+    it('logs fractional pieces of a catalog snack and shows the calories', async () => {
+      const wrapper = mountForm('snack');
+      expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['wątrobka', 'perliczka', 'dentabite']);
+      expect(wrapper.find('[data-testid="gross-checkbox"]').exists()).toBe(false);
+      await chip(wrapper, 'dentabite');
+      await wrapper.find('[data-testid="piece-count-input"]').setValue('0.75');
+      expect(wrapper.find('[data-testid="kcal-preview"]').text()).toContain('1.5');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)).toEqual([
+        'consumed',
+        { type: 'SNACK', description: 'dentabite', timestamp: expect.any(String), pieceCount: 0.75 },
+      ]);
+    });
+
+    it('steps by a quarter piece', async () => {
+      const wrapper = mountForm('snack');
+      await wrapper.find('[data-testid="amount-increase"]').trigger('click');
+      expect((wrapper.find('[data-testid="piece-count-input"]').element as HTMLInputElement).value).toBe('0.25');
+    });
+  });
+
+  describe('pee and poop', () => {
+    it.each([
+      ['pee', 'PEE'],
+      ['poop', 'POOP'],
+    ] as const)('logs %s with nothing to fill in', async (kind, type) => {
+      const wrapper = mountForm(kind);
+      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="item-chips"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="submit-button"]').attributes('disabled')).toBeUndefined();
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)).toEqual(['excreted', { type, description: '', timestamp: expect.any(String) }]);
+    });
+
+    it('lists what was already logged today', () => {
+      const wrapper = mountForm('pee', {
+        earlierToilet: [
+          { id: '1', type: 'POOP', timestamp: new Date(2026, 2, 10, 8, 5).toISOString() },
+          { id: '2', type: 'PEE', timestamp: new Date(2026, 2, 10, 11, 20).toISOString() },
+        ],
+      });
+      const rows = wrapper.findAll('[data-testid="earlier-toilet"] li').map((li) => li.text());
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatch(/^Poop\s*08:05$/);
+      expect(rows[1]).toMatch(/^Pee\s*11:20$/);
+    });
+
+    it('hides the earlier list when there is nothing yet', () => {
+      expect(mountForm('poop').find('[data-testid="earlier-toilet"]').exists()).toBe(false);
+    });
+  });
+
+  describe('time', () => {
+    it('shows the time of opening on the chip and uses the moment of saving when it was not touched', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 2, 10, 14, 32));
+      const wrapper = mountForm('pee');
+      expect(wrapper.find('[data-testid="time-chip"]').text()).toBe('14:32');
+      vi.setSystemTime(new Date(2026, 2, 10, 14, 40));
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(hhmm(lastSubmit(wrapper)[1].timestamp)).toBe('14:40');
+    });
+
+    it('opens a picker from the chip and logs the chosen time', async () => {
+      const wrapper = mountForm('poop');
+      await setTimeVia(wrapper, '07:15');
+      expect(wrapper.find('[data-testid="time-chip"]').text()).toBe('07:15');
+      expect(wrapper.findComponent({ name: 'TimeSheet' }).exists()).toBe(false);
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(hhmm(lastSubmit(wrapper)[1].timestamp)).toBe('07:15');
+    });
+
+    it('steps the time by five minutes in the picker and keeps it when cancelled', async () => {
+      const wrapper = mountForm('pee');
+      await setTimeVia(wrapper, '10:00');
+      await wrapper.find('[data-testid="time-chip"]').trigger('click');
+      const sheet = wrapper.findComponent({ name: 'TimeSheet' });
+      await sheet.find('[data-testid="time-earlier"]').trigger('click');
+      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('09:55');
+      await sheet.find('[data-testid="time-later"]').trigger('click');
+      await sheet.find('[data-testid="time-later"]').trigger('click');
+      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('10:05');
+      await sheet.find('[data-testid="bottom-sheet-close"]').trigger('click');
+      expect(wrapper.find('[data-testid="time-chip"]').text()).toBe('10:00');
+    });
+  });
+
+  describe('status', () => {
+    it('shows a spinner and blocks submitting while pending', () => {
+      const wrapper = mountForm('pee', { status: 'pending' });
+      expect(wrapper.find('[data-testid="status-spinner"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="submit-button"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('shows a cross on error', () => {
+      expect(mountForm('pee', { status: 'error' }).find('[data-testid="status-error"]').exists()).toBe(true);
+    });
+
+    it('shows a tick on success', () => {
+      expect(mountForm('pee', { status: 'success' }).find('[data-testid="status-success"]').exists()).toBe(true);
+    });
+
+    it('labels the button after what is being logged', () => {
+      expect(mountForm('pee').find('[data-testid="submit-button"]').text()).toBe('Log pee');
+      expect(mountForm('ate').find('[data-testid="submit-button"]').text()).toBe('Log eaten');
     });
   });
 });

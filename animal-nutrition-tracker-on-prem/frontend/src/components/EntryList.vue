@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
+import { LOOK_CLASSES, isToiletType } from '../entryKinds';
+import KindIcon from './icons/KindIcon.vue';
 import SkeletonBlock from './SkeletonBlock.vue';
 import PencilSquareIcon from './icons/PencilSquareIcon.vue';
 import TrashIcon from './icons/TrashIcon.vue';
@@ -40,6 +42,7 @@ function roleLabel(role: string): string {
   const roleLabels: Record<string, string> = {
     prepared: strings.roles.prepared,
     consumed: strings.roles.consumed,
+    excreted: strings.roles.excreted,
   };
   return roleLabels[role] ?? role;
 }
@@ -49,12 +52,20 @@ function typeLabel(type: string): string {
     FOOD: strings.form.typeFood,
     DRINK: strings.form.typeDrink,
     SNACK: strings.form.typeSnack,
+    PEE: strings.form.typePee,
+    POOP: strings.form.typePoop,
   };
   return typeLabels[type] ?? type;
 }
 
 const preparedCount = computed(() => props.entries.filter((e) => e.role === 'prepared').length);
 const consumedCount = computed(() => props.entries.filter((e) => e.role === 'consumed').length);
+const excretedCount = computed(() => props.entries.filter((e) => e.role === 'excreted').length);
+
+/** Toilet entries have no description: they are named after what happened. */
+function nameOf(entry: ListEntry): string {
+  return entry.role === 'excreted' ? typeLabel(entry.type) : entry.description;
+}
 const dateLabel = computed(() =>
   props.date
     ? new Date(`${props.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -122,15 +133,17 @@ function cancelEdit() {
 }
 
 function saveEdit(entry: ListEntry) {
+  const toilet = isToiletType(entry.type);
   const amountValue = Number(editAmount.value);
-  if (!editAmount.value || !Number.isFinite(amountValue) || amountValue <= 0 || !editTime.value) {
+  if (!editTime.value || (!toilet && (!editAmount.value || !Number.isFinite(amountValue) || amountValue <= 0))) {
     return;
   }
   const entryDate = localDateString(new Date(entry.timestamp));
   const timestamp = combineLocalDateAndTime(entryDate, editTime.value);
   const base = { id: entry.id, role: entry.role, type: entry.type, description: entry.description, timestamp };
-  const submission: EditSubmission =
-    entry.pieceCount !== undefined
+  const submission: EditSubmission = toilet
+    ? base
+    : entry.pieceCount !== undefined
       ? { ...base, pieceCount: amountValue }
       : entry.grossWeightGrams !== undefined
         ? { ...base, grossWeightGrams: amountValue }
@@ -157,6 +170,10 @@ function saveEdit(entry: ListEntry) {
             <span class="h-2.5 w-2.5 rounded-full bg-indigo-600" aria-hidden="true" />
             {{ consumedCount }} {{ strings.entryList.consumedCount }}
           </span>
+          <span v-if="excretedCount > 0" class="inline-flex items-center gap-1.5 text-yellow-700" data-testid="entries-excreted-count">
+            <span class="h-2.5 w-2.5 rounded-full bg-yellow-500" aria-hidden="true" />
+            {{ excretedCount }} {{ strings.entryList.excretedCount }}
+          </span>
         </template>
       </div>
     </div>
@@ -180,7 +197,7 @@ function saveEdit(entry: ListEntry) {
       :class="entry.role === 'consumed' ? 'bg-indigo-50/60' : 'bg-white'"
     >
       <div v-if="editingId === entry.id" class="flex flex-wrap items-end gap-2" data-testid="edit-row">
-        <label class="text-xs text-slate-600">
+        <label v-if="entry.role !== 'excreted'" class="text-xs text-slate-600">
           {{
             entry.pieceCount !== undefined
               ? strings.form.pieceCount
@@ -233,21 +250,35 @@ function saveEdit(entry: ListEntry) {
           }}</span>
           <div class="min-w-0 flex-1">
             <div class="text-[15px] font-semibold leading-5 text-slate-900" data-testid="entry-description">
-              {{ entry.description }}
+              {{ nameOf(entry) }}
             </div>
             <div
               class="flex items-center gap-1.5 text-xs font-semibold"
-              :class="entry.role === 'consumed' ? 'text-indigo-700' : 'text-slate-600'"
+              :class="entry.role === 'consumed' ? 'text-indigo-700' : entry.role === 'excreted' ? 'text-yellow-700' : 'text-slate-600'"
             >
               <span
                 class="h-2 w-2 rounded-full border-2"
-                :class="entry.role === 'consumed' ? 'border-indigo-600 bg-indigo-600' : 'border-slate-500 bg-white'"
+                :class="
+                  entry.role === 'consumed'
+                    ? 'border-indigo-600 bg-indigo-600'
+                    : entry.role === 'excreted'
+                      ? 'border-yellow-500 bg-yellow-500'
+                      : 'border-slate-500 bg-white'
+                "
                 aria-hidden="true"
               />
               {{ roleLabel(entry.role) }}
             </div>
           </div>
-          <div class="shrink-0 text-right" data-testid="entry-amount">
+          <span
+            v-if="entry.role === 'excreted'"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+            :class="LOOK_CLASSES[entry.type === 'PEE' ? 'pee' : 'poop']"
+            data-testid="entry-kind-icon"
+          >
+            <KindIcon :look="entry.type === 'PEE' ? 'pee' : 'poop'" :size="20" />
+          </span>
+          <div v-else class="shrink-0 text-right" data-testid="entry-amount">
             <span>
               <span class="text-xl font-bold leading-[22px] tabular-nums text-slate-900">{{ amountOf(entry).value }}</span>
               <span class="text-[11px] font-semibold text-slate-600">{{ amountOf(entry).unit }}</span>

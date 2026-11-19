@@ -28,7 +28,7 @@ import {
 import CheckIcon from '../components/icons/CheckIcon.vue';
 import XMarkIcon from '../components/icons/XMarkIcon.vue';
 import PlusIcon from '../components/icons/PlusIcon.vue';
-import type { SubmitStatus } from '../components/EntryForm.vue';
+import type { EarlierToiletEntry, SubmitPayload, SubmitStatus } from '../components/EntryForm.vue';
 
 const STATUS_RESET_DELAY_MS = 2500;
 // Leaves the success tick visible for a moment before the composer closes itself.
@@ -100,43 +100,35 @@ async function refresh() {
   }
 }
 
-const preparedStatus = ref<SubmitStatus>('idle');
-const consumedStatus = ref<SubmitStatus>('idle');
-const submitStatusByRole: Record<Role, typeof preparedStatus> = {
-  prepared: preparedStatus,
-  consumed: consumedStatus,
-};
+// Pee and poop logged today, oldest first, so the toilet form can show what is already there.
+const earlierToilet = computed<EarlierToiletEntry[]>(() =>
+  entries.value
+    .filter((e) => e.role === 'excreted')
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+);
 
-function settleSubmitStatus(role: Role, status: SubmitStatus) {
-  submitStatusByRole[role].value = status;
+const submitStatus = ref<SubmitStatus>('idle');
+
+function settleSubmitStatus(status: SubmitStatus) {
+  submitStatus.value = status;
   setTimeout(() => {
-    submitStatusByRole[role].value = 'idle';
+    submitStatus.value = 'idle';
   }, STATUS_RESET_DELAY_MS);
 }
 
-async function submit(
-  role: Role,
-  payload: {
-    type: EntryType;
-    description: string;
-    timestamp: string;
-    nettoWeightGrams?: number;
-    grossWeightGrams?: number;
-    pieceCount?: number;
-  }
-) {
-  submitStatusByRole[role].value = 'pending';
+async function submit(role: Role, payload: SubmitPayload) {
+  submitStatus.value = 'pending';
   try {
     error.value = '';
     await createEntry(role, { ...payload, day: effectiveDate.value });
     await refresh();
-    settleSubmitStatus(role, 'success');
+    settleSubmitStatus('success');
     setTimeout(() => {
       composerOpen.value = false;
     }, SUCCESS_CLOSE_DELAY_MS);
   } catch (err) {
     error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
-    settleSubmitStatus(role, 'error');
+    settleSubmitStatus('error');
   }
 }
 
@@ -256,8 +248,8 @@ onMounted(refresh);
       :error="error"
       :label-options-by-type="labelOptionsByType"
       :context-hint-by-type="contextHintByType"
-      :prepared-status="preparedStatus"
-      :consumed-status="consumedStatus"
+      :status="submitStatus"
+      :earlier-toilet="earlierToilet"
       @close="composerOpen = false"
       @submit="submit"
     />

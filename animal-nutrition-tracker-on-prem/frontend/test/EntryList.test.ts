@@ -324,4 +324,50 @@ describe('EntryList', () => {
       ]);
     });
   });
+  describe('toilet entries', () => {
+    const toilet = [
+      { id: 't1', timestamp: '2026-07-27T08:05:00.000Z', role: 'excreted', type: 'POOP', description: '' },
+      { id: 't2', timestamp: '2026-07-27T11:20:00.000Z', role: 'excreted', type: 'PEE', description: '' },
+    ];
+
+    it('names the row after what happened and shows an icon instead of an amount', () => {
+      const wrapper = mount(EntryList, { props: { entries: toilet } });
+      const rows = wrapper.findAll('[data-testid="entry-row"]');
+      expect(rows.map((r) => r.find('[data-testid="entry-description"]').text())).toEqual(['Poop', 'Pee']);
+      expect(rows[0].text()).toContain('Toilet');
+      expect(rows[0].find('[data-testid="entry-amount"]').exists()).toBe(false);
+      expect(rows[0].find('[data-look="poop"]').exists()).toBe(true);
+      expect(rows[1].find('[data-look="pee"]').exists()).toBe(true);
+    });
+
+    it('counts toilet entries in the header only when there are some', () => {
+      expect(mount(EntryList, { props: { entries } }).find('[data-testid="entries-excreted-count"]').exists()).toBe(false);
+      const wrapper = mount(EntryList, { props: { entries: [...entries, ...toilet] } });
+      expect(wrapper.find('[data-testid="entries-excreted-count"]').text()).toBe('2 toilet');
+      expect(wrapper.find('[data-testid="entries-prepared-count"]').text()).toContain('1');
+    });
+
+    it('edits only the time, without asking for an amount', async () => {
+      const wrapper = mount(EntryList, { props: { entries: [toilet[1]] } });
+      await openActions(wrapper, 0);
+      await wrapper.find('[data-testid="edit-button"]').trigger('click');
+      expect(wrapper.find('[data-testid="edit-amount-input"]').exists()).toBe(false);
+      await wrapper.find('[data-testid="edit-time-input"]').setValue('12:30');
+      await wrapper.find('[data-testid="save-edit-button"]').trigger('click');
+      const [submission] = wrapper.emitted('edit')![0] as [Record<string, unknown>];
+      expect(submission).toMatchObject({ id: 't2', role: 'excreted', type: 'PEE', description: '' });
+      expect(submission).not.toHaveProperty('nettoWeightGrams');
+      expect(submission).not.toHaveProperty('grossWeightGrams');
+      expect(submission).not.toHaveProperty('pieceCount');
+      expect(localTimeString(new Date(submission.timestamp as string))).toBe('12:30');
+    });
+
+    it('deletes through the same menu and confirmation as other entries', async () => {
+      const wrapper = mount(EntryList, { props: { entries: [toilet[0]] } });
+      await openActions(wrapper, 0);
+      await wrapper.find('[data-testid="delete-button"]').trigger('click');
+      await wrapper.find('[data-testid="confirm-delete-button"]').trigger('click');
+      expect(wrapper.emitted('delete')?.[0]).toEqual([{ role: 'excreted', id: 't1' }]);
+    });
+  });
 });

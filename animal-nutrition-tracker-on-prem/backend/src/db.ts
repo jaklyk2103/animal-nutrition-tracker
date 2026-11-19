@@ -7,8 +7,8 @@ pg.types.setTypeParser(1082, (value: string) => value);
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS entries (
   id                  text PRIMARY KEY,
-  role                text NOT NULL CHECK (role IN ('prepared', 'consumed')),
-  type                text NOT NULL CHECK (type IN ('FOOD', 'DRINK', 'SNACK')),
+  role                text NOT NULL CHECK (role IN ('prepared', 'consumed', 'excreted')),
+  type                text NOT NULL CHECK (type IN ('FOOD', 'DRINK', 'SNACK', 'PEE', 'POOP')),
   description         text NOT NULL,
   netto_weight_grams  double precision CHECK (netto_weight_grams >= 0),
   gross_weight_grams  double precision CHECK (gross_weight_grams > 0),
@@ -44,6 +44,19 @@ CREATE INDEX IF NOT EXISTS animal_members_sub_idx ON animal_members (user_sub);
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS animal_id text REFERENCES animals (id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS entries_animal_logged_at_idx ON entries (animal_id, logged_at DESC);
 CREATE INDEX IF NOT EXISTS entries_animal_label_idx ON entries (animal_id, type, description, logged_at DESC);
+
+-- Excretion entries (role 'excreted', type PEE/POOP): widen the checks of tables created before they existed.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'entries'::regclass AND conname = 'entries_role_check' AND pg_get_constraintdef(oid) LIKE '%excreted%') THEN
+    ALTER TABLE entries DROP CONSTRAINT IF EXISTS entries_role_check;
+    ALTER TABLE entries ADD CONSTRAINT entries_role_check CHECK (role IN ('prepared', 'consumed', 'excreted'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'entries'::regclass AND conname = 'entries_type_check' AND pg_get_constraintdef(oid) LIKE '%PEE%') THEN
+    ALTER TABLE entries DROP CONSTRAINT IF EXISTS entries_type_check;
+    ALTER TABLE entries ADD CONSTRAINT entries_type_check CHECK (type IN ('FOOD', 'DRINK', 'SNACK', 'PEE', 'POOP'));
+  END IF;
+END $$;
 `;
 
 /** Describes the animal that entries logged before the app supported several animals belong to. */

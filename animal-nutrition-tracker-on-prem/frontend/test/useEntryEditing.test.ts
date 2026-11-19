@@ -13,6 +13,17 @@ describe('useEntryEditing', () => {
 
   const base = { id: 'e1', role: 'consumed', description: 'wątrobka', timestamp: '2026-07-28T10:00:00.000Z' };
 
+  it('sends only the new time for a toilet entry', async () => {
+    vi.mocked(updateEntry).mockResolvedValue({} as never);
+    const { handleEdit } = useEntryEditing(vi.fn().mockResolvedValue(undefined), vi.fn());
+
+    await handleEdit({ id: 'e2', role: 'excreted', type: 'PEE', description: '', timestamp: base.timestamp });
+
+    const [role, id, payload] = vi.mocked(updateEntry).mock.calls[0];
+    expect([role, id]).toEqual(['excreted', 'e2']);
+    expect(JSON.parse(JSON.stringify(payload))).toEqual({ type: 'PEE', description: '', timestamp: base.timestamp });
+  });
+
   it('sends a fractional snack pieceCount, not a weight', async () => {
     vi.mocked(updateEntry).mockResolvedValue({} as never);
     const refresh = vi.fn().mockResolvedValue(undefined);
