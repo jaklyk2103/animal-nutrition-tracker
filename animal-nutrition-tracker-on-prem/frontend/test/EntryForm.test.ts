@@ -177,16 +177,16 @@ describe('EntryForm', () => {
       expect(hhmm(lastSubmit(wrapper)[1].timestamp)).toBe('07:15');
     });
 
-    it('steps the time by five minutes in the picker and keeps it when cancelled', async () => {
+    it('steps the time by one minute in the picker and keeps it when cancelled', async () => {
       const wrapper = mountForm('pee');
       await setTimeVia(wrapper, '10:00');
       await wrapper.find('[data-testid="time-chip"]').trigger('click');
       const sheet = wrapper.findComponent({ name: 'TimeSheet' });
       await sheet.find('[data-testid="time-earlier"]').trigger('click');
-      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('09:55');
+      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('09:59');
       await sheet.find('[data-testid="time-later"]').trigger('click');
       await sheet.find('[data-testid="time-later"]').trigger('click');
-      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('10:05');
+      expect((sheet.find('[data-testid="time-input"]').element as HTMLInputElement).value).toBe('10:01');
       await sheet.find('[data-testid="bottom-sheet-close"]').trigger('click');
       expect(wrapper.find('[data-testid="time-chip"]').text()).toBe('10:00');
     });

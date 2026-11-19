@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { strings } from '../strings';
 import BottomSheet from './BottomSheet.vue';
 
-const STEP_MINUTES = 5;
+const STEP_MINUTES = 1;
 
 const props = defineProps<{ modelValue: string }>();
 const emit = defineEmits<{ 'update:modelValue': [time: string]; close: [] }>();
