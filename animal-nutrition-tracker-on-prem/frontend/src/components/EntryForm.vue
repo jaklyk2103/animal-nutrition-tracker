@@ -49,7 +49,7 @@ const isSnack = computed(() => props.kind === 'snack');
 const isPrepared = computed(() => props.kind === 'prepared-food' || props.kind === 'prepared-drink');
 const hasWeight = computed(() => !isToilet.value && !isSnack.value);
 
-// What was chosen. Preparing has a fixed type and a free-text label; eating picks one of the recent labels.
+// What was chosen. Preparing has a fixed type and a free-text label; eating and snacks pick from chips.
 const typedLabel = ref('');
 const picked = ref<{ type: EntryType; description: string } | null>(null);
 const amount = ref('');
@@ -58,9 +58,7 @@ const isGross = ref(true);
 const preparedType = computed<EntryType>(() => (props.kind === 'prepared-drink' ? 'DRINK' : 'FOOD'));
 const items = computed<Array<{ type: EntryType; description: string }>>(() => {
   if (isSnack.value) return SNACK_CATALOG.map((s) => ({ type: 'SNACK', description: s.description }));
-  if (isPrepared.value) {
-    return (props.labelOptionsByType[preparedType.value] ?? []).map((description) => ({ type: preparedType.value, description }));
-  }
+  if (isPrepared.value) return [];
   return (['FOOD', 'DRINK'] as const).flatMap((type) =>
     (props.labelOptionsByType[type] ?? []).map((description) => ({ type, description }))
   );
@@ -83,8 +81,7 @@ function isChosen(item: { type: EntryType; description: string }): boolean {
   return chosen.value?.type === item.type && chosen.value.description === item.description;
 }
 function choose(item: { type: EntryType; description: string }) {
-  if (isPrepared.value) typedLabel.value = item.description;
-  else picked.value = item;
+  picked.value = item;
 }
 
 const amountNumber = computed(() => Number(amount.value));
@@ -158,7 +155,7 @@ function timeOf(timestamp: string): string {
             type="text"
             class="mb-3 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900"
           />
-          <div class="flex flex-wrap gap-2" data-testid="item-chips">
+          <div v-if="!isPrepared" class="flex flex-wrap gap-2" data-testid="item-chips">
             <button
               v-for="item in items"
               :key="`${item.type}:${item.description}`"

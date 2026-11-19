@@ -54,11 +54,10 @@ describe('EntryForm', () => {
       expect(lastSubmit(wrapper)[1]).toMatchObject({ type: 'DRINK', description: 'Water', nettoWeightGrams: 150 });
     });
 
-    it('offers recent labels of its own type as chips that fill the label', async () => {
+    it('shows no suggestion chips, only the free-text label', () => {
       const wrapper = mountForm('prepared-food');
-      expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual(['Dry food']);
-      await chip(wrapper, 'Dry food');
-      expect((wrapper.find('[data-testid="description-input"]').element as HTMLInputElement).value).toBe('Dry food');
+      expect(wrapper.find('[data-testid="item-chips"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="description-input"]').exists()).toBe(true);
     });
   });
 
