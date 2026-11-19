@@ -187,7 +187,7 @@ function timeOf(timestamp: string): string {
                 step="any"
                 placeholder="0"
                 :aria-label="isSnack ? strings.form.pieceCount : isGross ? strings.form.grossWeight : strings.form.amount"
-                class="w-28 min-w-0 border-0 bg-transparent p-0 text-center text-5xl font-bold tabular-nums text-slate-900 placeholder:text-slate-300 focus:outline-none"
+                class="w-32 min-w-0 border-0 bg-transparent p-0 text-center text-3xl font-bold tabular-nums text-slate-900 placeholder:text-slate-300 focus:outline-none"
               />
               <span class="text-lg font-semibold text-slate-600">{{ amountUnit }}</span>
             </div>
