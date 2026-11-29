@@ -99,7 +99,7 @@ async function refresh() {
   }
 }
 
-// Pee and poop logged today, oldest first, so the toilet form can show what is already there.
+// Pee, poop and vomiting logged today, oldest first, so the toilet form can show what is already there.
 const earlierToilet = computed<EarlierToiletEntry[]>(() =>
   entries.value
     .filter((e) => e.role === 'excreted')

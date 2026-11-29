@@ -6,7 +6,7 @@ export type Role = (typeof ROLES)[number];
 /** Nutrition entry types: what was prepared or consumed. */
 export const TYPES = ['FOOD', 'DRINK', 'SNACK'] as const;
 /** Excretion entry types: a bare log that it happened, with no description or amount. */
-export const EXCRETION_TYPES = ['PEE', 'POOP'] as const;
+export const EXCRETION_TYPES = ['PEE', 'POOP', 'VOMIT'] as const;
 export type EntryType = (typeof TYPES)[number] | (typeof EXCRETION_TYPES)[number];
 
 export const SNACK_DESCRIPTIONS = ['wątrobka', 'perliczka', 'dentabite'] as const;
@@ -119,7 +119,7 @@ export async function validateEntryPayload(
 
   if (role === 'excreted') {
     if (!isValidExcretionType(type)) {
-      throw new ValidationError('type must be PEE or POOP');
+      throw new ValidationError('type must be PEE, POOP or VOMIT');
     }
     if (nettoWeightGrams !== undefined || grossWeightGrams !== undefined || pieceCount !== undefined) {
       throw new ValidationError('excretion entries cannot have an amount');

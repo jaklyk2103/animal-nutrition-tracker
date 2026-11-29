@@ -13,7 +13,7 @@ describe('EntryComposer', () => {
     const nutrition = wrapper.find('[data-testid="kind-group-nutrition"]');
     expect(nutrition.findAll('button').map((b) => b.text())).toEqual(['Prepared food', 'Prepared drink', 'Ate or drank', 'Snack']);
     const toilet = wrapper.find('[data-testid="kind-group-toilet"]');
-    expect(toilet.findAll('button').map((b) => b.text())).toEqual(['Pee', 'Poop']);
+    expect(toilet.findAll('button').map((b) => b.text())).toEqual(['Pee', 'Poop', 'Vomiting']);
     expect(wrapper.find('form').exists()).toBe(false);
   });
 
@@ -24,6 +24,7 @@ describe('EntryComposer', () => {
     ['snack', 'Snack', 'Log snack'],
     ['pee', 'Pee', 'Log pee'],
     ['poop', 'Poop', 'Log poop'],
+    ['vomit', 'Vomiting', 'Log vomiting'],
   ])('shows the %s form after its tile is tapped', async (id, title, submitLabel) => {
     const wrapper = mountComposer();
     await wrapper.find(`[data-testid="kind-${id}"]`).trigger('click');
@@ -54,6 +55,14 @@ describe('EntryComposer', () => {
     await wrapper.find('[data-testid="kind-poop"]').trigger('click');
     await wrapper.find('form').trigger('submit.prevent');
     expect(onSubmit).toHaveBeenCalledWith('excreted', { type: 'POOP', description: '', timestamp: expect.any(String) });
+  });
+
+  it('submits vomiting as a bare excreted event', async () => {
+    const onSubmit = vi.fn();
+    const wrapper = mountComposer({ onSubmit });
+    await wrapper.find('[data-testid="kind-vomit"]').trigger('click');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(onSubmit).toHaveBeenCalledWith('excreted', { type: 'VOMIT', description: '', timestamp: expect.any(String) });
   });
 
   it('hands the label options to the form', async () => {

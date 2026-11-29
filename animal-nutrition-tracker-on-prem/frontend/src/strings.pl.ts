@@ -74,6 +74,7 @@ export const pl: Strings = {
     typeSnack: 'Przysmak',
     typePee: 'Siku',
     typePoop: 'Kupa',
+    typeVomit: 'Wymioty',
     description: 'Opis',
     selectLabel: 'Wybierz etykietę',
     selectSnack: 'Wybierz przysmak',
@@ -143,6 +144,7 @@ export const pl: Strings = {
       snack: 'Przysmak',
       pee: 'Siku',
       poop: 'Kupa',
+      vomit: 'Wymioty',
     },
     log: {
       'prepared-food': 'Dodaj przygotowane jedzenie',
@@ -151,6 +153,7 @@ export const pl: Strings = {
       snack: 'Dodaj przysmak',
       pee: 'Dodaj siku',
       poop: 'Dodaj kupę',
+      vomit: 'Dodaj wymioty',
     },
     what: 'Co',
     howMuch: 'Ile',

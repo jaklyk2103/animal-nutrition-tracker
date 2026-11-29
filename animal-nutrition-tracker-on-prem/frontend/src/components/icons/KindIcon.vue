@@ -28,6 +28,12 @@ withDefaults(defineProps<{ look: IconLook; size?: number }>(), { size: 22 });
       <path d="M10 5s5 5.5 5 9.5a5 5 0 0 1-10 0C5 10.5 10 5 10 5z" />
       <path d="M18.5 3.5s2.5 2.8 2.5 5a2.5 2.5 0 0 1-5 0c0-2.2 2.5-5 2.5-5z" />
     </template>
+    <template v-else-if="look === 'vomit'">
+      <path d="M4 5h9a3 3 0 0 1 3 3v2" />
+      <path d="M4 5v6a4 4 0 0 0 4 4h2" />
+      <path d="M13 14s3 3.5 3 6a3 3 0 0 1-6 0c0-2.5 3-6 3-6z" />
+      <path d="M19 12v3M21 14l-2 1.5" />
+    </template>
     <path v-else d="M7 19h10a3 3 0 0 0 0-6 3 3 0 0 0-2-5 3 3 0 0 0-3-4c0 2-2 3-2 5a3 3 0 0 0-3 3 3 3 0 0 0 0 7z" />
   </svg>
 </template>

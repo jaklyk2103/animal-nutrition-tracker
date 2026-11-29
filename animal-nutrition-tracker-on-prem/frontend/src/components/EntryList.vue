@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
-import { LOOK_CLASSES, isToiletType } from '../entryKinds';
+import { LOOK_CLASSES, TOILET_TYPE_LOOK, isToiletType } from '../entryKinds';
 import KindIcon from './icons/KindIcon.vue';
 import SkeletonBlock from './SkeletonBlock.vue';
 import PencilSquareIcon from './icons/PencilSquareIcon.vue';
@@ -59,6 +59,7 @@ function typeLabel(type: string): string {
     SNACK: strings.form.typeSnack,
     PEE: strings.form.typePee,
     POOP: strings.form.typePoop,
+    VOMIT: strings.form.typeVomit,
   };
   return typeLabels[type] ?? type;
 }
@@ -285,10 +286,10 @@ function saveEdit(entry: ListEntry) {
           <span
             v-if="entry.role === 'excreted'"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-            :class="LOOK_CLASSES[entry.type === 'PEE' ? 'pee' : 'poop']"
+            :class="LOOK_CLASSES[TOILET_TYPE_LOOK[entry.type]]"
             data-testid="entry-kind-icon"
           >
-            <KindIcon :look="entry.type === 'PEE' ? 'pee' : 'poop'" :size="20" />
+            <KindIcon :look="TOILET_TYPE_LOOK[entry.type]" :size="20" />
           </span>
           <div v-else class="shrink-0 text-right" data-testid="entry-amount">
             <span>

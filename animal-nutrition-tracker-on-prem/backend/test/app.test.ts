@@ -122,10 +122,12 @@ describe('entries', () => {
       const created = await post('excreted', { type: 'PEE', timestamp: '2026-03-10T08:15:00.000Z' }).expect(201);
       expect(created.body).toMatchObject({ id: 'id-1', type: 'PEE', description: '', timestamp: '2026-03-10T08:15:00.000Z' });
       await post('excreted', { type: 'POOP' }).expect(201);
+      await post('excreted', { type: 'VOMIT' }).expect(201);
       const list = await request(ctx.app).get(`${base}/entries?date=2026-03-10`).set(ctx.auth);
       expect(list.body.map((e: { role: string; type: string }) => [e.role, e.type]).sort()).toEqual([
         ['excreted', 'PEE'],
         ['excreted', 'POOP'],
+        ['excreted', 'VOMIT'],
       ]);
     });
 

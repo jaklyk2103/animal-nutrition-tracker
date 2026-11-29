@@ -72,6 +72,7 @@ export const en = {
     typeSnack: 'Snack',
     typePee: 'Pee',
     typePoop: 'Poop',
+    typeVomit: 'Vomiting',
     description: 'Description',
     selectLabel: 'Select a label',
     selectSnack: 'Select a snack',
@@ -141,6 +142,7 @@ export const en = {
       snack: 'Snack',
       pee: 'Pee',
       poop: 'Poop',
+      vomit: 'Vomiting',
     },
     log: {
       'prepared-food': 'Log prepared food',
@@ -149,6 +151,7 @@ export const en = {
       snack: 'Log snack',
       pee: 'Log pee',
       poop: 'Log poop',
+      vomit: 'Log vomiting',
     },
     what: 'What',
     howMuch: 'How much',
