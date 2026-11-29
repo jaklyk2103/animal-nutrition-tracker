@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { selectedAnimal } from '../animals/store';
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import {
   getEntries,
   getSummary,
-  getLabels,
-  createEntry,
   localDateString,
   type Entry,
-  type EntryType,
-  type Role,
   type LabelAmount,
   type SnackAmount,
 } from '../api/client';
@@ -28,42 +24,15 @@ import {
 import CheckIcon from '../components/icons/CheckIcon.vue';
 import XMarkIcon from '../components/icons/XMarkIcon.vue';
 import PlusIcon from '../components/icons/PlusIcon.vue';
-import type { EarlierToiletEntry, SubmitPayload } from '../components/EntryForm.vue';
-import type { SubmitStatus } from '../components/EntryList.vue';
+import { useEntryComposer } from '../composables/useEntryComposer';
 
-const STATUS_RESET_DELAY_MS = 2500;
-
-const composerOpen = ref(false);
 const entries = ref<Entry[]>([]);
 const todayFood = ref<LabelAmount[]>([]);
 const todayDrink = ref<LabelAmount[]>([]);
 const todaySnacks = ref<SnackAmount[]>([]);
-const foodLabels = ref<string[]>([]);
-const drinkLabels = ref<string[]>([]);
 const error = ref('');
 const entriesLoading = ref(true);
 const summaryLoading = ref(true);
-
-const labelOptionsByType = computed<Partial<Record<EntryType, string[]>>>(() => ({
-  FOOD: foodLabels.value,
-  DRINK: drinkLabels.value,
-}));
-
-const contextHintByType = computed<Partial<Record<EntryType, string>>>(() => ({
-  FOOD: describeLatestPrepared('FOOD'),
-  DRINK: describeLatestPrepared('DRINK'),
-}));
-
-function describeLatestPrepared(type: EntryType): string {
-  const matches = entries.value.filter((e) => e.role === 'prepared' && e.type === type);
-  if (matches.length === 0) return '';
-  const latest = matches[matches.length - 1];
-  const weight =
-    latest.nettoWeightGrams !== undefined
-      ? `${latest.nettoWeightGrams}${strings.units.grams}`
-      : `${strings.form.grossPrefix} ${latest.grossWeightGrams}${strings.units.grams}`;
-  return `${strings.form.mostRecentPrepared}: ${latest.description} (${weight})`;
-}
 
 async function loadEntries() {
   try {
@@ -85,11 +54,6 @@ async function loadTodaySummary() {
   }
 }
 
-async function loadLabels() {
-  foodLabels.value = await getLabels('FOOD');
-  drinkLabels.value = await getLabels('DRINK');
-}
-
 async function refresh() {
   try {
     error.value = '';
@@ -99,36 +63,14 @@ async function refresh() {
   }
 }
 
-// Pee, poop and vomiting logged today, oldest first, so the toilet form can show what is already there.
-const earlierToilet = computed<EarlierToiletEntry[]>(() =>
-  entries.value
-    .filter((e) => e.role === 'excreted')
-    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
-);
-
-const submitStatus = ref<SubmitStatus>('idle');
-
-function settleSubmitStatus(status: SubmitStatus) {
-  submitStatus.value = status;
-  setTimeout(() => {
-    submitStatus.value = 'idle';
-  }, STATUS_RESET_DELAY_MS);
-}
-
-async function submit(role: Role, payload: SubmitPayload) {
-  // The form goes away at once; the request's progress shows in the entries heading.
-  composerOpen.value = false;
-  submitStatus.value = 'pending';
-  try {
-    error.value = '';
-    await createEntry(role, { ...payload, day: effectiveDate.value });
-    await refresh();
-    settleSubmitStatus('success');
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : strings.errors.saveEntry;
-    settleSubmitStatus('error');
-  }
-}
+const { composerOpen, labelOptionsByType, contextHintByType, earlierToilet, submitStatus, loadLabels, submit } = useEntryComposer({
+  entries,
+  day: () => effectiveDate.value,
+  refresh,
+  onError: (msg) => {
+    error.value = msg;
+  },
+});
 
 const confirmingFinishDay = ref(false);
 

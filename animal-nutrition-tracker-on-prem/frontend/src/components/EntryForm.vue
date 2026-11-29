@@ -28,11 +28,14 @@ const props = withDefaults(
     labelOptionsByType?: Partial<Record<EntryType, string[]>>;
     contextHintByType?: Partial<Record<EntryType, string>>;
     earlierToilet?: EarlierToiletEntry[];
+    /** The local day (YYYY-MM-DD) the entry is for; when set, it is saved on that day at the time shown. */
+    date?: string;
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
     earlierToilet: () => [],
+    date: undefined,
   }
 );
 
@@ -95,6 +98,7 @@ const amountUnit = computed(() => (isSnack.value ? strings.units.pieces : string
 const kcalPreview = computed(() => kcalPerPieceFor(picked.value?.description ?? '') * (amountNumber.value || 0));
 
 // The time chip shows when the form was opened until the user sets one; untouched, the entry gets the moment of saving.
+// For another day (props.date) the time shown is always the one used.
 const time = ref(localTimeString());
 const timeTouched = ref(false);
 const timeSheetOpen = ref(false);
@@ -105,7 +109,9 @@ function setTime(value: string) {
 
 function handleSubmit() {
   if (!canSubmit.value) return;
-  const timestamp = combineLocalDateAndTime(localDateString(), timeTouched.value ? time.value : localTimeString());
+  const timestamp = props.date
+    ? combineLocalDateAndTime(props.date, time.value)
+    : combineLocalDateAndTime(localDateString(), timeTouched.value ? time.value : localTimeString());
   if (isToilet.value) {
     emit('submit', TOILET_ROLE, { type: TOILET_TYPE[props.kind as 'pee' | 'poop' | 'vomit'], description: '', timestamp });
     return;
