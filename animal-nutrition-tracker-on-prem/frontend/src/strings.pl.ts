@@ -122,6 +122,7 @@ export const pl: Strings = {
     preparedCount: 'przygotowane',
     consumedCount: 'spożyte',
     excretedCount: 'toaleta',
+    otherCount: 'inne',
     status: { pending: 'Zapisywanie', success: 'Zapisano', error: 'Nie zapisano' },
     newestFirst: 'Najnowsze na górze',
     empty: 'Brak wpisów. Dotknij +, aby dodać.',
@@ -137,6 +138,7 @@ export const pl: Strings = {
     back: 'Wstecz',
     groupNutrition: 'Jedzenie i picie',
     groupToilet: 'Toaleta',
+    groupOther: 'Inne',
     kinds: {
       'prepared-food': 'Przygotowane jedzenie',
       'prepared-drink': 'Przygotowany napój',
@@ -169,6 +171,7 @@ export const pl: Strings = {
     prepared: 'Przygotowane',
     consumed: 'Spożyte',
     excreted: 'Toaleta',
+    other: 'Inne',
   },
   units: {
     grams: 'g',

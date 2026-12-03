@@ -5,7 +5,7 @@ export type KindId = 'prepared-food' | 'prepared-drink' | 'ate' | 'snack' | 'pee
 
 export interface EntryKind {
   id: KindId;
-  group: 'nutrition' | 'toilet';
+  group: 'nutrition' | 'toilet' | 'other';
   /** Which icon and colours represent it. */
   look: IconLook;
 }
@@ -19,7 +19,7 @@ export const ENTRY_KINDS: EntryKind[] = [
   { id: 'snack', group: 'nutrition', look: 'snack' },
   { id: 'pee', group: 'toilet', look: 'pee' },
   { id: 'poop', group: 'toilet', look: 'poop' },
-  { id: 'vomit', group: 'toilet', look: 'vomit' },
+  { id: 'vomit', group: 'other', look: 'vomit' },
 ];
 
 /** Tailwind classes for the rounded square an icon sits in. */

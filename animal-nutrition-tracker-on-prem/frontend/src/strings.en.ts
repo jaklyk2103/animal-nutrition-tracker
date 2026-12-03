@@ -120,6 +120,7 @@ export const en = {
     preparedCount: 'prepared',
     consumedCount: 'consumed',
     excretedCount: 'toilet',
+    otherCount: 'other',
     status: { pending: 'Saving', success: 'Saved', error: 'Not saved' },
     newestFirst: 'Newest first',
     empty: 'No entries yet. Tap + to add one.',
@@ -135,6 +136,7 @@ export const en = {
     back: 'Back',
     groupNutrition: 'Food and drink',
     groupToilet: 'Toilet',
+    groupOther: 'Other',
     kinds: {
       'prepared-food': 'Prepared food',
       'prepared-drink': 'Prepared drink',
@@ -167,6 +169,7 @@ export const en = {
     prepared: 'Prepared',
     consumed: 'Consumed',
     excreted: 'Toilet',
+    other: 'Other',
   },
   units: {
     grams: 'g',

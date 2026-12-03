@@ -13,7 +13,11 @@ describe('EntryComposer', () => {
     const nutrition = wrapper.find('[data-testid="kind-group-nutrition"]');
     expect(nutrition.findAll('button').map((b) => b.text())).toEqual(['Prepared food', 'Prepared drink', 'Ate or drank', 'Snack']);
     const toilet = wrapper.find('[data-testid="kind-group-toilet"]');
-    expect(toilet.findAll('button').map((b) => b.text())).toEqual(['Pee', 'Poop', 'Vomiting']);
+    expect(toilet.findAll('button').map((b) => b.text())).toEqual(['Pee', 'Poop'])
+    const other = wrapper.find('[data-testid="kind-group-other"]');
+    expect(other.findAll('button').map((b) => b.text())).toEqual(['Vomiting'])
+    const order = wrapper.findAll('section').map((s) => s.attributes('data-testid'));
+    expect(order).toEqual(['kind-group-nutrition', 'kind-group-toilet', 'kind-group-other']);
     expect(wrapper.find('form').exists()).toBe(false);
   });
 
