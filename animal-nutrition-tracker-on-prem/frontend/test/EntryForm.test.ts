@@ -33,18 +33,139 @@ function hhmm(timestamp: string): string {
 describe('EntryForm', () => {
   afterEach(() => vi.useRealTimers());
 
-  describe('prepared food and drink', () => {
-    it('logs gross weight by default, under a typed label', async () => {
-      const wrapper = mountForm('prepared-food');
-      await wrapper.find('[data-testid="description-input"]').setValue('Wet food');
-      await wrapper.find('[data-testid="amount-input"]').setValue('80');
+  describe('prepared food', () => {
+    it.each([
+      ['dry', 'dry'],
+      ['wet', 'wet'],
+    ] as const)('logs %s food under its type, with no label to type', async (foodType, description) => {
+      const wrapper = mountForm('prepared-food', { foodType });
+      expect(wrapper.find('[data-testid="description-input"]').exists()).toBe(false);
+      await wrapper.find('[data-testid="amount-input"]').setValue('212');
       await wrapper.find('form').trigger('submit.prevent');
       expect(lastSubmit(wrapper)).toEqual([
         'prepared',
-        { type: 'FOOD', description: 'Wet food', timestamp: expect.any(String), grossWeightGrams: 80 },
+        { type: 'FOOD', description, timestamp: expect.any(String), grossWeightGrams: 212 },
       ]);
     });
 
+    it('asks for the total weight with the bowl, and for the food alone once the box is unticked', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'wet' });
+      const checkbox = wrapper.find('[data-testid="gross-checkbox"]');
+      expect((checkbox.element as HTMLInputElement).checked).toBe(true);
+      expect(wrapper.text()).toContain('Weighed with the bowl');
+      expect(wrapper.text()).toContain('Total weight with the bowl');
+      expect(wrapper.find('[data-testid="bowl-hint"]').text()).toContain('work out how much was eaten');
+
+      await checkbox.setValue(false);
+      expect(wrapper.text()).toContain('Food weight');
+      expect(wrapper.find('[data-testid="bowl-hint"]').text()).toContain('cannot work out');
+      await wrapper.find('[data-testid="amount-input"]').setValue('85');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toEqual({ type: 'FOOD', description: 'wet', timestamp: expect.any(String), nettoWeightGrams: 85 });
+    });
+
+    it('labels the button after the food type', () => {
+      expect(mountForm('prepared-food', { foodType: 'dry' }).find('[data-testid="submit-button"]').text()).toBe('Log dry food');
+      expect(mountForm('prepared-food', { foodType: 'mix' }).find('[data-testid="submit-button"]').text()).toBe('Log mix');
+    });
+  });
+
+  describe('prepared mix', () => {
+    const amountOf = (wrapper: ReturnType<typeof mountForm>, part: string) =>
+      wrapper.find(`[data-testid="mix-amount-${part}"]`);
+
+    it('shows rows for dry and wet, with water switched off', () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      expect(wrapper.find('[data-testid="mix-part-dry"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="mix-part-wet"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="mix-part-water"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(false);
+    });
+
+    it('logs the total with the bowl as gross weight and the parts as the label', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="mix-part-toggle-water"]').trigger('click');
+      await amountOf(wrapper, 'dry').setValue('30');
+      await amountOf(wrapper, 'wet').setValue('50');
+      await amountOf(wrapper, 'water').setValue('40');
+      expect(wrapper.find('[data-testid="mix-food-total"]').text()).toBe('Food 120g');
+      await wrapper.find('[data-testid="gross-total-input"]').setValue('182');
+      expect(wrapper.find('[data-testid="mix-bowl-alone"]').text()).toContain('62g');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)).toEqual([
+        'prepared',
+        { type: 'FOOD', description: 'mix 50/40/30', timestamp: expect.any(String), grossWeightGrams: 182 },
+      ]);
+    });
+
+    it('does not log until the total with the bowl is filled in and covers the food', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      const submit = wrapper.find('[data-testid="submit-button"]');
+      await amountOf(wrapper, 'dry').setValue('30');
+      await amountOf(wrapper, 'wet').setValue('50');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await wrapper.find('[data-testid="gross-total-input"]').setValue('70');
+      expect(wrapper.find('[data-testid="mix-total-error"]').text()).toContain('Less than the food alone (80g)');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await wrapper.find('[data-testid="gross-total-input"]').setValue('142');
+      expect(wrapper.find('[data-testid="mix-total-error"]').exists()).toBe(false);
+      expect(submit.attributes('disabled')).toBeUndefined();
+    });
+
+    it('logs only the food, as netto weight, once the bowl box is unticked', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
+      expect(wrapper.find('[data-testid="gross-total-input"]').exists()).toBe(false);
+      await amountOf(wrapper, 'dry').setValue('30');
+      await amountOf(wrapper, 'wet').setValue('50');
+      expect(wrapper.find('[data-testid="submit-button"]').attributes('disabled')).toBeUndefined();
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toEqual({
+        type: 'FOOD',
+        description: 'mix 50/0/30',
+        timestamp: expect.any(String),
+        nettoWeightGrams: 80,
+      });
+    });
+
+    it('ignores a part that was switched off after an amount was typed', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
+      await amountOf(wrapper, 'dry').setValue('30');
+      await amountOf(wrapper, 'wet').setValue('50');
+      await wrapper.find('[data-testid="mix-part-toggle-wet"]').trigger('click');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toMatchObject({ description: 'mix 0/0/30', nettoWeightGrams: 30 });
+    });
+
+    it('needs at least some food, and steps each part by one gram', async () => {
+      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
+      const submit = wrapper.find('[data-testid="submit-button"]');
+      expect(submit.attributes('disabled')).toBeDefined();
+      await wrapper.find('[data-testid="mix-increase-dry"]').trigger('click');
+      await wrapper.find('[data-testid="mix-increase-dry"]').trigger('click');
+      expect((amountOf(wrapper, 'dry').element as HTMLInputElement).value).toBe('2');
+      expect(submit.attributes('disabled')).toBeUndefined();
+      await wrapper.find('[data-testid="mix-decrease-dry"]').trigger('click');
+      await wrapper.find('[data-testid="mix-decrease-dry"]').trigger('click');
+      await wrapper.find('[data-testid="mix-decrease-dry"]').trigger('click');
+      expect((amountOf(wrapper, 'dry').element as HTMLInputElement).value).toBe('0');
+      expect(submit.attributes('disabled')).toBeDefined();
+    });
+
+    it('moves to the next number on Enter instead of submitting', async () => {
+      const wrapper = mount(EntryForm, { props: { kind: 'prepared-food', foodType: 'mix', labelOptionsByType }, attachTo: document.body });
+      await amountOf(wrapper, 'dry').trigger('keydown', { key: 'Enter' });
+      expect(document.activeElement).toBe(amountOf(wrapper, 'wet').element);
+      await amountOf(wrapper, 'wet').trigger('keydown', { key: 'Enter' });
+      expect(document.activeElement).toBe(wrapper.find('[data-testid="gross-total-input"]').element);
+      expect(wrapper.emitted('submit')).toBeUndefined();
+      wrapper.unmount();
+    });
+  });
+
+  describe('prepared drink', () => {
     it('logs netto weight once "Bowl + content" is switched off', async () => {
       const wrapper = mountForm('prepared-drink');
       await wrapper.find('[data-testid="description-input"]').setValue('Water');
@@ -54,8 +175,16 @@ describe('EntryForm', () => {
       expect(lastSubmit(wrapper)[1]).toMatchObject({ type: 'DRINK', description: 'Water', nettoWeightGrams: 150 });
     });
 
+    it('logs gross weight by default, under a typed label', async () => {
+      const wrapper = mountForm('prepared-drink');
+      await wrapper.find('[data-testid="description-input"]').setValue('Water');
+      await wrapper.find('[data-testid="amount-input"]').setValue('80');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toMatchObject({ type: 'DRINK', description: 'Water', grossWeightGrams: 80 });
+    });
+
     it('shows no suggestion chips, only the free-text label', () => {
-      const wrapper = mountForm('prepared-food');
+      const wrapper = mountForm('prepared-drink');
       expect(wrapper.find('[data-testid="item-chips"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="description-input"]').exists()).toBe(true);
     });
@@ -87,6 +216,20 @@ describe('EntryForm', () => {
       expect(submit.attributes('disabled')).toBeUndefined();
       await wrapper.find('form').trigger('submit.prevent');
       expect(wrapper.emitted('submit')).toHaveLength(1);
+    });
+  });
+
+  describe('ate food prepared with a type', () => {
+    it('shows the stored labels in words but logs them as stored', async () => {
+      const wrapper = mountForm('ate', { labelOptionsByType: { FOOD: ['dry', 'mix 50/40/30'], DRINK: [] } });
+      expect(wrapper.findAll('[data-testid="item-chip"]').map((c) => c.text())).toEqual([
+        'Dry food',
+        'Mix (Dry 30 · Wet 50 · Water 40)',
+      ]);
+      await wrapper.findAll('[data-testid="item-chip"]')[1].trigger('click');
+      await wrapper.find('[data-testid="amount-input"]').setValue('120');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(lastSubmit(wrapper)[1]).toMatchObject({ type: 'FOOD', description: 'mix 50/40/30' });
     });
   });
 

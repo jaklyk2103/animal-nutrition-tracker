@@ -7,6 +7,7 @@ import ChevronDownIcon from './icons/ChevronDownIcon.vue';
 import { computeConsumptionTotals } from '../consumptionTotals';
 import { computeNutritionSummary } from '../nutritionTotals';
 import { kcalPerPieceFor } from '../snackCatalog';
+import { describeFood } from '../foodTypes';
 
 const props = withDefaults(
   defineProps<{
@@ -103,7 +104,7 @@ function toggle(): void {
         <div data-testid="day-summary-food">
           <p v-if="food.length === 0" class="text-sm italic text-slate-500">{{ strings.summary.noneLogged }}</p>
           <p v-for="item in food" :key="item.description" class="text-sm text-slate-700">
-            {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
+            {{ describeFood(item.description) }} — {{ item.grams }}{{ strings.units.grams }}
           </p>
         </div>
         <div class="mt-2 border-t border-slate-100 pt-2" data-testid="day-summary-totals-food">
@@ -111,7 +112,7 @@ function toggle(): void {
             {{ strings.summary.categories[row.category] }} — {{ row.grams }}{{ strings.units.grams }}
           </p>
           <p v-for="item in foodTotals.other" :key="item.description" class="text-sm font-medium text-slate-700">
-            {{ item.description }} — {{ item.grams }}{{ strings.units.grams }}
+            {{ describeFood(item.description) }} — {{ item.grams }}{{ strings.units.grams }}
           </p>
           <p v-if="snacks.length > 0" class="text-sm font-medium text-slate-700">
             {{ strings.summary.snacks }} — {{ snackKcal }}{{ strings.units.kcal }}

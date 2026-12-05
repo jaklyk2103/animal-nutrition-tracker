@@ -52,6 +52,8 @@ All under `/api`, bearer-token protected (a Keycloak access token) except `/api/
 
 `entries` (id, role `prepared|consumed`, type `FOOD|DRINK|SNACK`, description, netto/gross weight, piece count, `logged_at timestamptz`, optional `day date`) The schema is created idempotently on startup (`backend/src/db.ts`).
 
+Prepared food is logged by type, so the API receives the label from the form instead of from typing: `dry`, `wet`, or `mix <wet>/<water>/<dry>` in whole grams (for example `mix 50/40/30`). The frontend reads the type and the ratio from that label for totals and calories (`frontend/src/foodTypes.ts`). Labels typed before this existed keep working and are shown unchanged. The total weight with the bowl is stored as `gross_weight_grams`, and a food-only entry as `netto_weight_grams`.
+
 ## Tests
 
 ```sh

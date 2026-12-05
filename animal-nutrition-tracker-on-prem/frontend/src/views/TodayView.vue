@@ -30,6 +30,7 @@ import XMarkIcon from '../components/icons/XMarkIcon.vue';
 import PlusIcon from '../components/icons/PlusIcon.vue';
 import type { EarlierToiletEntry, SubmitPayload } from '../components/EntryForm.vue';
 import type { SubmitStatus } from '../components/EntryList.vue';
+import { describeFood } from '../foodTypes';
 
 const STATUS_RESET_DELAY_MS = 2500;
 
@@ -62,7 +63,8 @@ function describeLatestPrepared(type: EntryType): string {
     latest.nettoWeightGrams !== undefined
       ? `${latest.nettoWeightGrams}${strings.units.grams}`
       : `${strings.form.grossPrefix} ${latest.grossWeightGrams}${strings.units.grams}`;
-  return `${strings.form.mostRecentPrepared}: ${latest.description} (${weight})`;
+  const name = type === 'FOOD' ? describeFood(latest.description) : latest.description;
+  return `${strings.form.mostRecentPrepared}: ${name} (${weight})`;
 }
 
 async function loadEntries() {

@@ -18,7 +18,6 @@ describe('EntryComposer', () => {
   });
 
   it.each([
-    ['prepared-food', 'Prepared food', 'Log prepared food'],
     ['prepared-drink', 'Prepared drink', 'Log prepared drink'],
     ['ate', 'Ate or drank', 'Log eaten'],
     ['snack', 'Snack', 'Log snack'],
@@ -30,6 +29,61 @@ describe('EntryComposer', () => {
     expect(wrapper.find('[data-testid="entry-kind-picker"]').exists()).toBe(false);
     expect(wrapper.find('[role="dialog"]').attributes('aria-label')).toBe(title);
     expect(wrapper.find('[data-testid="submit-button"]').text()).toBe(submitLabel);
+  });
+
+  describe('prepared food', () => {
+    async function openFoodTypes(wrapper = mountComposer()) {
+      await wrapper.find('[data-testid="kind-prepared-food"]').trigger('click');
+      return wrapper;
+    }
+
+    it('asks for the type before showing a form', async () => {
+      const wrapper = await openFoodTypes();
+      expect(wrapper.find('form').exists()).toBe(false);
+      expect(wrapper.find('[role="dialog"]').attributes('aria-label')).toBe('Prepared food');
+      expect(wrapper.find('[data-testid="food-type-picker"]').findAll('button').map((b) => b.text())).toEqual([
+        expect.stringContaining('Dry food'),
+        expect.stringContaining('Wet food'),
+        expect.stringContaining('Mix'),
+      ]);
+    });
+
+    it.each([
+      ['dry', 'Dry food', 'Log dry food'],
+      ['wet', 'Wet food', 'Log wet food'],
+      ['mix', 'Mix', 'Log mix'],
+    ])('shows the %s form after its type is tapped', async (type, title, submitLabel) => {
+      const wrapper = await openFoodTypes();
+      await wrapper.find(`[data-testid="food-type-${type}"]`).trigger('click');
+      expect(wrapper.find('[data-testid="food-type-picker"]').exists()).toBe(false);
+      expect(wrapper.find('[role="dialog"]').attributes('aria-label')).toBe(title);
+      expect(wrapper.find('[data-testid="submit-button"]').text()).toBe(submitLabel);
+    });
+
+    it('goes back from the form to the types, and from the types to the kinds', async () => {
+      const wrapper = await openFoodTypes();
+      await wrapper.find('[data-testid="food-type-mix"]').trigger('click');
+      await wrapper.find('[data-testid="bottom-sheet-back"]').trigger('click');
+      expect(wrapper.find('[data-testid="food-type-picker"]').exists()).toBe(true);
+      expect(wrapper.find('form').exists()).toBe(false);
+      await wrapper.find('[data-testid="bottom-sheet-back"]').trigger('click');
+      expect(wrapper.find('[data-testid="entry-kind-picker"]').exists()).toBe(true);
+    });
+
+    it('submits a dry entry from the composer', async () => {
+      const onSubmit = vi.fn();
+      const wrapper = mountComposer({ onSubmit });
+      await openFoodTypes(wrapper);
+      await wrapper.find('[data-testid="food-type-dry"]').trigger('click');
+      await wrapper.find('[data-testid="amount-input"]').setValue('45');
+      await wrapper.find('form').trigger('submit.prevent');
+      expect(onSubmit).toHaveBeenCalledWith('prepared', {
+        type: 'FOOD',
+        description: 'dry',
+        timestamp: expect.any(String),
+        grossWeightGrams: 45,
+      });
+    });
   });
 
   it('does not save pee on tap: the form with the time is shown first', async () => {

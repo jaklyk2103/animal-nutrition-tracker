@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
 import { LOOK_CLASSES, isToiletType } from '../entryKinds';
+import { describeFood } from '../foodTypes';
 import KindIcon from './icons/KindIcon.vue';
 import SkeletonBlock from './SkeletonBlock.vue';
 import PencilSquareIcon from './icons/PencilSquareIcon.vue';
@@ -69,7 +70,8 @@ const excretedCount = computed(() => props.entries.filter((e) => e.role === 'exc
 
 /** Toilet entries have no description: they are named after what happened. */
 function nameOf(entry: ListEntry): string {
-  return entry.role === 'excreted' ? typeLabel(entry.type) : entry.description;
+  if (entry.role === 'excreted') return typeLabel(entry.type);
+  return entry.type === 'FOOD' ? describeFood(entry.description) : entry.description;
 }
 const dateLabel = computed(() =>
   props.date

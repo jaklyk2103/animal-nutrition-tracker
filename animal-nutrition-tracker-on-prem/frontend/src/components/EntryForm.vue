@@ -4,7 +4,9 @@ import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime, type EntryType, type Role } from '../api/client';
 import { SNACK_CATALOG, kcalPerPieceFor } from '../snackCatalog';
 import { LOOK_CLASSES, TOILET_ROLE, TOILET_TYPE, type KindId } from '../entryKinds';
+import { MIX_PARTS, describeFood, foodDescription, mixFoodGrams, type FoodType, type MixPart } from '../foodTypes';
 import KindIcon from './icons/KindIcon.vue';
+import MixFoodFields from './MixFoodFields.vue';
 import TimeSheet from './TimeSheet.vue';
 
 export interface SubmitPayload {
@@ -25,6 +27,8 @@ export interface EarlierToiletEntry {
 const props = withDefaults(
   defineProps<{
     kind: KindId;
+    /** What prepared food is being logged; the prepared-food form is built around it. */
+    foodType?: FoodType;
     labelOptionsByType?: Partial<Record<EntryType, string[]>>;
     contextHintByType?: Partial<Record<EntryType, string>>;
     earlierToilet?: EarlierToiletEntry[];
@@ -40,14 +44,30 @@ const emit = defineEmits<{ submit: [role: Role, payload: SubmitPayload] }>();
 
 const isToilet = computed(() => props.kind === 'pee' || props.kind === 'poop');
 const isSnack = computed(() => props.kind === 'snack');
-const isPrepared = computed(() => props.kind === 'prepared-food' || props.kind === 'prepared-drink');
+const isPreparedFood = computed(() => props.kind === 'prepared-food');
+const isPrepared = computed(() => isPreparedFood.value || props.kind === 'prepared-drink');
+const currentFoodType = computed<FoodType>(() => props.foodType ?? 'dry');
+const isMix = computed(() => isPreparedFood.value && currentFoodType.value === 'mix');
 const hasWeight = computed(() => !isToilet.value && !isSnack.value);
 
-// What was chosen. Preparing has a fixed type and a free-text label; eating and snacks pick from chips.
+// What was chosen. Prepared drink has a fixed type and a free-text label, prepared food gets its label from the
+// food type and the mix parts; eating and snacks pick from chips.
 const typedLabel = ref('');
 const picked = ref<{ type: EntryType; description: string } | null>(null);
 const amount = ref('');
 const isGross = ref(true);
+
+// A mix: which parts are in the bowl, how much of each, and the optional weight with the bowl.
+const mixPresent = ref<Record<MixPart, boolean>>({ dry: true, wet: true, water: false });
+const mixAmounts = ref<Record<MixPart, string>>({ dry: '', wet: '', water: '' });
+const mixWeighed = ref(true);
+const mixTotal = ref('');
+const mixFood = computed(() => mixFoodGrams(mixPresent.value, mixAmounts.value));
+const mixParts = computed(() =>
+  Object.fromEntries(
+    MIX_PARTS.map((part) => [part, mixPresent.value[part] ? Number(mixAmounts.value[part]) || 0 : 0])
+  ) as Record<MixPart, number>
+);
 
 const preparedType = computed<EntryType>(() => (props.kind === 'prepared-drink' ? 'DRINK' : 'FOOD'));
 const items = computed<Array<{ type: EntryType; description: string }>>(() => {
@@ -64,6 +84,10 @@ const hints = computed(() =>
 );
 
 const chosen = computed<{ type: EntryType; description: string } | null>(() => {
+  if (isPreparedFood.value) {
+    if (!isMix.value) return { type: 'FOOD', description: foodDescription(currentFoodType.value) };
+    return Math.round(mixFood.value) > 0 ? { type: 'FOOD', description: foodDescription('mix', mixParts.value) } : null;
+  }
   if (isPrepared.value) {
     const description = typedLabel.value.trim();
     return description ? { type: preparedType.value, description } : null;
@@ -80,8 +104,15 @@ function choose(item: { type: EntryType; description: string }) {
 
 const amountNumber = computed(() => Number(amount.value));
 const amountValid = computed(() => amount.value !== '' && Number.isFinite(amountNumber.value) && amountNumber.value > 0);
+const mixTotalNumber = computed(() => Number(mixTotal.value));
+const mixValid = computed(() => {
+  if (chosen.value === null) return false;
+  if (!mixWeighed.value) return true;
+  return mixTotal.value !== '' && Number.isFinite(mixTotalNumber.value) && mixTotalNumber.value >= mixFood.value;
+});
 const canSubmit = computed(() => {
   if (isToilet.value) return true;
+  if (isMix.value) return mixValid.value;
   return chosen.value !== null && amountValid.value;
 });
 
@@ -91,6 +122,8 @@ function bump(direction: 1 | -1) {
   amount.value = String(Math.round(next * 100) / 100);
 }
 
+const amountLabel = computed(() => (isGross.value ? strings.composer.totalWithBowl : strings.composer.foodWeight));
+const submitLabel = computed(() => (isPreparedFood.value ? strings.composer.logFood[currentFoodType.value] : strings.composer.log[props.kind]));
 const amountUnit = computed(() => (isSnack.value ? strings.units.pieces : strings.units.grams));
 const kcalPreview = computed(() => kcalPerPieceFor(picked.value?.description ?? '') * (amountNumber.value || 0));
 
@@ -113,7 +146,9 @@ function handleSubmit() {
   const { type, description } = chosen.value!;
   const base = { type, description, timestamp };
   const role: Role = isPrepared.value ? 'prepared' : 'consumed';
-  if (isSnack.value) {
+  if (isMix.value) {
+    emit('submit', role, mixWeighed.value ? { ...base, grossWeightGrams: mixTotalNumber.value } : { ...base, nettoWeightGrams: mixFood.value });
+  } else if (isSnack.value) {
     emit('submit', role, { ...base, pieceCount: amountNumber.value });
   } else {
     emit('submit', role, isGross.value ? { ...base, grossWeightGrams: amountNumber.value } : { ...base, nettoWeightGrams: amountNumber.value });
@@ -139,7 +174,15 @@ function timeOf(timestamp: string): string {
       </div>
 
       <template v-else>
-        <div>
+        <MixFoodFields
+          v-if="isMix"
+          v-model:present="mixPresent"
+          v-model:amounts="mixAmounts"
+          v-model:weighed="mixWeighed"
+          v-model:total="mixTotal"
+        />
+
+        <div v-if="!isPreparedFood">
           <div class="mb-2 text-[13px] font-semibold text-slate-600">{{ strings.composer.what }}</div>
           <input
             v-if="isPrepared"
@@ -159,14 +202,14 @@ function timeOf(timestamp: string): string {
               :class="isChosen(item) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700'"
               @click="choose(item)"
             >
-              {{ item.description }}
+              {{ item.type === 'FOOD' ? describeFood(item.description) : item.description }}
             </button>
           </div>
           <p v-for="hint in hints" :key="hint" class="mt-2 text-[13px] text-slate-600" data-testid="context-hint">{{ hint }}</p>
         </div>
 
-        <div>
-          <div class="mb-2 text-[13px] font-semibold text-slate-600">{{ strings.composer.howMuch }}</div>
+        <div v-if="!isMix">
+          <div class="mb-2 text-[13px] font-semibold text-slate-600">{{ isPreparedFood ? amountLabel : strings.composer.howMuch }}</div>
           <div class="flex items-center justify-center gap-4">
             <button
               type="button"
@@ -206,10 +249,13 @@ function timeOf(timestamp: string): string {
           </p>
         </div>
 
-        <label v-if="hasWeight" class="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-700">
+        <label v-if="hasWeight && !isMix" class="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-700">
           <input v-model="isGross" data-testid="gross-checkbox" type="checkbox" class="h-5 w-5 rounded border-slate-300" />
-          {{ strings.form.bowlAndContent }}
+          {{ isPreparedFood ? strings.composer.weighedWithBowl : strings.form.bowlAndContent }}
         </label>
+        <p v-if="isPreparedFood && !isMix" class="-mt-3 text-xs text-slate-600" data-testid="bowl-hint">
+          {{ isGross ? strings.composer.bowlHint : strings.composer.foodOnlyHint }}
+        </p>
       </template>
 
       <div v-if="isToilet && earlierToilet.length > 0">
@@ -251,7 +297,7 @@ function timeOf(timestamp: string): string {
         :disabled="!canSubmit"
         class="flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 text-base font-bold text-white disabled:opacity-50"
       >
-        {{ strings.composer.log[kind] }}
+        {{ submitLabel }}
       </button>
     </div>
   </form>

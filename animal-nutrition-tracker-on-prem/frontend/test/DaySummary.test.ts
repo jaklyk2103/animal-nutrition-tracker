@@ -33,6 +33,15 @@ describe('DaySummary', () => {
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('362 kcal');
   });
 
+  it('lists food by type in the expanded totals', async () => {
+    const wrapper = mount(DaySummary, {
+      props: { food: [{ description: 'mix 50/40/30', grams: 120 }], showTotals: true },
+      global,
+    });
+    await wrapper.find(toggle).trigger('click');
+    expect(wrapper.find('[data-testid="day-summary-food"]').text()).toContain('Mix (Dry 30 · Wet 50 · Water 40) — 120g');
+  });
+
   it('shows zeros instead of "None logged" when nothing is logged', () => {
     const wrapper = mount(DaySummary, { global });
     expect(wrapper.find('[data-testid="day-summary-calories"]').text()).toContain('0 kcal');

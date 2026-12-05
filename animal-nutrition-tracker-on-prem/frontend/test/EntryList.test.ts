@@ -34,6 +34,23 @@ describe('EntryList', () => {
     setLanguage('en');
   });
 
+  it('names food after its type, and a mix after its parts', () => {
+    const wrapper = mount(EntryList, {
+      props: {
+        entries: [
+          { ...entries[0], id: 'a', description: 'dry' },
+          { ...entries[0], id: 'b', description: 'mix 50/40/30' },
+          { ...entries[0], id: 'c', type: 'DRINK', description: 'dry' },
+        ],
+      },
+    });
+    expect(wrapper.findAll('[data-testid="entry-description"]').map((d) => d.text())).toEqual([
+      'Dry food',
+      'Mix (Dry 30 · Wet 50 · Water 40)',
+      'dry',
+    ]);
+  });
+
   it('renders one row per entry with time, role, type, description, and weight(s)', () => {
     const wrapper = mount(EntryList, { props: { entries } });
     const rows = wrapper.findAll('[data-testid="entry-row"]');

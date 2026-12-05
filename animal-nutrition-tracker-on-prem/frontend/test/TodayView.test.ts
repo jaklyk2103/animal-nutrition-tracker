@@ -58,8 +58,8 @@ async function submitPreparedEntry(wrapper: ReturnType<typeof mount>) {
   });
   await openComposer(wrapper);
   await wrapper.find('[data-testid="kind-prepared-food"]').trigger('click');
+  await wrapper.find('[data-testid="food-type-dry"]').trigger('click');
   const preparedPanel = wrapper;
-  await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
   await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
   await preparedPanel.find('form').trigger('submit.prevent');
   await flushPromises();
@@ -127,8 +127,8 @@ describe('TodayView', () => {
 
     await openComposer(wrapper);
     await wrapper.find('[data-testid="kind-prepared-food"]').trigger('click');
+    await wrapper.find('[data-testid="food-type-dry"]').trigger('click');
     const preparedPanel = wrapper;
-    await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
     await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
     await preparedPanel.find('form').trigger('submit.prevent');
 
@@ -161,8 +161,8 @@ describe('TodayView', () => {
     vi.mocked(createEntry).mockRejectedValue(new Error('boom'));
     await openComposer(wrapper);
     await wrapper.find('[data-testid="kind-prepared-food"]').trigger('click');
+    await wrapper.find('[data-testid="food-type-dry"]').trigger('click');
     const panel = wrapper;
-    await panel.find('[data-testid="description-input"]').setValue('Dry food');
     await panel.find('[data-testid="amount-input"]').setValue('50');
     await panel.find('form').trigger('submit.prevent');
     await flushPromises();
@@ -286,8 +286,8 @@ describe('TodayView', () => {
 
     await openComposer(wrapper);
     await wrapper.find('[data-testid="kind-prepared-food"]').trigger('click');
+    await wrapper.find('[data-testid="food-type-dry"]').trigger('click');
     const preparedPanel = wrapper;
-    await preparedPanel.find('[data-testid="description-input"]').setValue('Dry food');
     await preparedPanel.find('[data-testid="amount-input"]').setValue('50');
     await preparedPanel.find('form').trigger('submit.prevent');
     await nextTick();
