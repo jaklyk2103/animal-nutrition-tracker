@@ -9,7 +9,7 @@ import KindIcon from './icons/KindIcon.vue';
 
 /**
  * The "new entry" modal. It opens on a picker of everything that can be logged, grouped (food and
- * drink, toilet); choosing a tile shows the form for it. A new kind of record is one more item in
+ * drink, toilet, other); choosing a tile shows the form for it. A new kind of record is one more item in
  * ENTRY_KINDS plus whatever fields its form needs. Prepared food has one more step in between: the user
  * says whether it is dry, wet or a mix, and the form then asks for what that type needs.
  */
@@ -37,6 +37,7 @@ function goBack() {
 const groups = computed(() => [
   { id: 'nutrition', label: strings.composer.groupNutrition, kinds: ENTRY_KINDS.filter((k) => k.group === 'nutrition') },
   { id: 'toilet', label: strings.composer.groupToilet, kinds: ENTRY_KINDS.filter((k) => k.group === 'toilet') },
+  { id: 'other', label: strings.composer.groupOther, kinds: ENTRY_KINDS.filter((k) => k.group === 'other') },
 ]);
 const title = computed(() => {
   if (!chosen.value) return strings.composer.title;
@@ -71,7 +72,7 @@ const title = computed(() => {
       </div>
     </div>
 
-    <div v-else class="space-y-6" data-testid="entry-kind-picker">
+    <div v-else class="space-y-5" data-testid="entry-kind-picker">
       <section v-for="group in groups" :key="group.id" :data-testid="`kind-group-${group.id}`">
         <h3 class="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-600">{{ group.label }}</h3>
         <div class="grid grid-cols-2 gap-2.5">
@@ -80,7 +81,7 @@ const title = computed(() => {
             :key="kind.id"
             type="button"
             :data-testid="`kind-${kind.id}`"
-            class="flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-300 bg-white p-3.5 text-left hover:bg-slate-50 active:bg-slate-100"
+            class="flex min-h-[80px] flex-col justify-between rounded-2xl border border-slate-300 bg-white p-3 text-left hover:bg-slate-50 active:bg-slate-100"
             @click="chosen = kind.id"
           >
             <span class="flex h-10 w-10 items-center justify-center rounded-xl" :class="LOOK_CLASSES[kind.look]">

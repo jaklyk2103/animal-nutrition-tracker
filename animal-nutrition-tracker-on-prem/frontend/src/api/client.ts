@@ -21,10 +21,10 @@ export function combineLocalDateAndTime(dateStr: string, timeStr: string): strin
   return new Date(year, month - 1, day, hours, minutes).toISOString();
 }
 
-export type EntryType = 'FOOD' | 'DRINK' | 'SNACK' | 'PEE' | 'POOP';
+export type EntryType = 'FOOD' | 'DRINK' | 'SNACK' | 'PEE' | 'POOP' | 'VOMIT';
 /** What the animal's log row is: nutrition is prepared or consumed, excretion is a bare event. */
 export type Role = 'prepared' | 'consumed' | 'excreted';
-/** Entry types that carry a label and an amount, as opposed to PEE and POOP. */
+/** Entry types that carry a label and an amount, as opposed to PEE, POOP and VOMIT. */
 export type NutritionType = 'FOOD' | 'DRINK' | 'SNACK';
 
 export interface EntryPayload {

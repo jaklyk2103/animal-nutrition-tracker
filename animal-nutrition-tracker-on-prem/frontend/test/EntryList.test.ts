@@ -364,6 +364,17 @@ describe('EntryList', () => {
       expect(wrapper.find('[data-testid="entries-prepared-count"]').text()).toContain('1');
     });
 
+    it('shows vomiting as "other", not as a toilet entry', () => {
+      const vomit = { id: 'v1', timestamp: '2026-07-27T12:00:00.000Z', role: 'excreted', type: 'VOMIT', description: '' };
+      const wrapper = mount(EntryList, { props: { entries: [...toilet, vomit] } });
+      expect(wrapper.find('[data-testid="entries-excreted-count"]').text()).toBe('2 toilet');
+      expect(wrapper.find('[data-testid="entries-other-count"]').text()).toBe('1 other');
+      const row = wrapper.findAll('[data-testid="entry-row"]').find((r) => r.find('[data-look="vomit"]').exists())!;
+      expect(row.text()).toContain('Vomiting');
+      expect(row.text()).toContain('Other');
+      expect(row.text()).not.toContain('Toilet');
+    });
+
     it('edits only the time, without asking for an amount', async () => {
       const wrapper = mount(EntryList, { props: { entries: [toilet[1]] } });
       await openActions(wrapper, 0);

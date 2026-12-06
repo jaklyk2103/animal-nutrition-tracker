@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime, type EntryType, type Role } from '../api/client';
 import { SNACK_CATALOG, kcalPerPieceFor } from '../snackCatalog';
-import { LOOK_CLASSES, TOILET_ROLE, TOILET_TYPE, type KindId } from '../entryKinds';
+import { LOOK_CLASSES, TOILET_ROLE, TOILET_TYPE, TOILET_TYPE_LOOK, isToiletKind, type KindId } from '../entryKinds';
 import { MIX_PARTS, describeFood, foodDescription, mixFoodGrams, type FoodType, type MixPart } from '../foodTypes';
 import KindIcon from './icons/KindIcon.vue';
 import MixFoodFields from './MixFoodFields.vue';
@@ -32,17 +32,20 @@ const props = withDefaults(
     labelOptionsByType?: Partial<Record<EntryType, string[]>>;
     contextHintByType?: Partial<Record<EntryType, string>>;
     earlierToilet?: EarlierToiletEntry[];
+    /** The local day (YYYY-MM-DD) the entry is for; when set, it is saved on that day at the time shown. */
+    date?: string;
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
     earlierToilet: () => [],
+    date: undefined,
   }
 );
 
 const emit = defineEmits<{ submit: [role: Role, payload: SubmitPayload] }>();
 
-const isToilet = computed(() => props.kind === 'pee' || props.kind === 'poop');
+const isToilet = computed(() => isToiletKind(props.kind));
 const isSnack = computed(() => props.kind === 'snack');
 const isPreparedFood = computed(() => props.kind === 'prepared-food');
 const isPrepared = computed(() => isPreparedFood.value || props.kind === 'prepared-drink');
@@ -128,6 +131,7 @@ const amountUnit = computed(() => (isSnack.value ? strings.units.pieces : string
 const kcalPreview = computed(() => kcalPerPieceFor(picked.value?.description ?? '') * (amountNumber.value || 0));
 
 // The time chip shows when the form was opened until the user sets one; untouched, the entry gets the moment of saving.
+// For another day (props.date) the time shown is always the one used.
 const time = ref(localTimeString());
 const timeTouched = ref(false);
 const timeSheetOpen = ref(false);
@@ -138,9 +142,11 @@ function setTime(value: string) {
 
 function handleSubmit() {
   if (!canSubmit.value) return;
-  const timestamp = combineLocalDateAndTime(localDateString(), timeTouched.value ? time.value : localTimeString());
+  const timestamp = props.date
+    ? combineLocalDateAndTime(props.date, time.value)
+    : combineLocalDateAndTime(localDateString(), timeTouched.value ? time.value : localTimeString());
   if (isToilet.value) {
-    emit('submit', TOILET_ROLE, { type: TOILET_TYPE[props.kind as 'pee' | 'poop'], description: '', timestamp });
+    emit('submit', TOILET_ROLE, { type: TOILET_TYPE[props.kind as 'pee' | 'poop' | 'vomit'], description: '', timestamp });
     return;
   }
   const { type, description } = chosen.value!;
@@ -166,10 +172,10 @@ function timeOf(timestamp: string): string {
       <div v-if="isToilet" class="flex justify-center pt-2">
         <span
           class="flex h-24 w-24 items-center justify-center rounded-[28px]"
-          :class="LOOK_CLASSES[kind === 'pee' ? 'pee' : 'poop']"
+          :class="LOOK_CLASSES[kind as 'pee' | 'poop' | 'vomit']"
           data-testid="toilet-icon"
         >
-          <KindIcon :look="kind === 'pee' ? 'pee' : 'poop'" :size="48" />
+          <KindIcon :look="kind as 'pee' | 'poop' | 'vomit'" :size="48" />
         </span>
       </div>
 
@@ -266,11 +272,11 @@ function timeOf(timestamp: string): string {
             :key="entry.id"
             class="flex min-h-11 items-center gap-3 border-t border-slate-100 px-3 first:border-t-0"
           >
-            <span class="flex h-7 w-7 items-center justify-center rounded-lg" :class="LOOK_CLASSES[entry.type === 'PEE' ? 'pee' : 'poop']">
-              <KindIcon :look="entry.type === 'PEE' ? 'pee' : 'poop'" :size="16" />
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg" :class="LOOK_CLASSES[TOILET_TYPE_LOOK[entry.type]]">
+              <KindIcon :look="TOILET_TYPE_LOOK[entry.type]" :size="16" />
             </span>
             <span class="flex-1 text-sm font-semibold text-slate-900">
-              {{ entry.type === 'PEE' ? strings.form.typePee : strings.form.typePoop }}
+              {{ entry.type === 'PEE' ? strings.form.typePee : entry.type === 'VOMIT' ? strings.form.typeVomit : strings.form.typePoop }}
             </span>
             <span class="text-[13px] tabular-nums text-slate-600">{{ timeOf(entry.timestamp) }}</span>
           </li>

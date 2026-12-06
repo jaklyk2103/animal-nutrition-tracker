@@ -74,6 +74,7 @@ export const pl: Strings = {
     typeSnack: 'Przysmak',
     typePee: 'Siku',
     typePoop: 'Kupa',
+    typeVomit: 'Wymioty',
     description: 'Opis',
     selectLabel: 'Wybierz etykietę',
     selectSnack: 'Wybierz przysmak',
@@ -121,6 +122,7 @@ export const pl: Strings = {
     preparedCount: 'przygotowane',
     consumedCount: 'spożyte',
     excretedCount: 'toaleta',
+    otherCount: 'inne',
     status: { pending: 'Zapisywanie', success: 'Zapisano', error: 'Nie zapisano' },
     newestFirst: 'Najnowsze na górze',
     empty: 'Brak wpisów. Dotknij +, aby dodać.',
@@ -136,6 +138,7 @@ export const pl: Strings = {
     back: 'Wstecz',
     groupNutrition: 'Jedzenie i picie',
     groupToilet: 'Toaleta',
+    groupOther: 'Inne',
     kinds: {
       'prepared-food': 'Przygotowane jedzenie',
       'prepared-drink': 'Przygotowany napój',
@@ -143,6 +146,7 @@ export const pl: Strings = {
       snack: 'Przysmak',
       pee: 'Siku',
       poop: 'Kupa',
+      vomit: 'Wymioty',
     },
     log: {
       'prepared-food': 'Dodaj przygotowane jedzenie',
@@ -151,6 +155,7 @@ export const pl: Strings = {
       snack: 'Dodaj przysmak',
       pee: 'Dodaj siku',
       poop: 'Dodaj kupę',
+      vomit: 'Dodaj wymioty',
     },
     what: 'Co',
     howMuch: 'Ile',
@@ -181,6 +186,7 @@ export const pl: Strings = {
     prepared: 'Przygotowane',
     consumed: 'Spożyte',
     excreted: 'Toaleta',
+    other: 'Inne',
   },
   units: {
     grams: 'g',

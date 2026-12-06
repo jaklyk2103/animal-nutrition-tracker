@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { strings } from '../strings';
 import { localDateString, localTimeString, combineLocalDateAndTime } from '../api/client';
-import { LOOK_CLASSES, isToiletType } from '../entryKinds';
+import { LOOK_CLASSES, TOILET_TYPE_LOOK, isToiletType } from '../entryKinds';
 import { describeFood } from '../foodTypes';
 import KindIcon from './icons/KindIcon.vue';
 import SkeletonBlock from './SkeletonBlock.vue';
@@ -60,13 +60,16 @@ function typeLabel(type: string): string {
     SNACK: strings.form.typeSnack,
     PEE: strings.form.typePee,
     POOP: strings.form.typePoop,
+    VOMIT: strings.form.typeVomit,
   };
   return typeLabels[type] ?? type;
 }
 
 const preparedCount = computed(() => props.entries.filter((e) => e.role === 'prepared').length);
 const consumedCount = computed(() => props.entries.filter((e) => e.role === 'consumed').length);
-const excretedCount = computed(() => props.entries.filter((e) => e.role === 'excreted').length);
+// Vomiting is stored like the toilet entries but shown as its own "other" kind.
+const otherCount = computed(() => props.entries.filter((e) => e.type === 'VOMIT').length);
+const excretedCount = computed(() => props.entries.filter((e) => e.role === 'excreted').length - otherCount.value);
 
 /** Toilet entries have no description: they are named after what happened. */
 function nameOf(entry: ListEntry): string {
@@ -188,6 +191,10 @@ function saveEdit(entry: ListEntry) {
             <span class="h-2.5 w-2.5 rounded-full bg-yellow-500" aria-hidden="true" />
             {{ excretedCount }} {{ strings.entryList.excretedCount }}
           </span>
+          <span v-if="otherCount > 0" class="inline-flex items-center gap-1.5 text-lime-800" data-testid="entries-other-count">
+            <span class="h-2.5 w-2.5 rounded-full bg-lime-600" aria-hidden="true" />
+            {{ otherCount }} {{ strings.entryList.otherCount }}
+          </span>
         </template>
       </div>
     </div>
@@ -268,29 +275,31 @@ function saveEdit(entry: ListEntry) {
             </div>
             <div
               class="flex items-center gap-1.5 text-xs font-semibold"
-              :class="entry.role === 'consumed' ? 'text-indigo-700' : entry.role === 'excreted' ? 'text-yellow-700' : 'text-slate-600'"
+              :class="entry.role === 'consumed' ? 'text-indigo-700' : entry.role === 'excreted' ? (entry.type === 'VOMIT' ? 'text-lime-800' : 'text-yellow-700') : 'text-slate-600'"
             >
               <span
                 class="h-2 w-2 rounded-full border-2"
                 :class="
                   entry.role === 'consumed'
                     ? 'border-indigo-600 bg-indigo-600'
-                    : entry.role === 'excreted'
+                    : entry.type === 'VOMIT'
+                      ? 'border-lime-600 bg-lime-600'
+                      : entry.role === 'excreted'
                       ? 'border-yellow-500 bg-yellow-500'
                       : 'border-slate-500 bg-white'
                 "
                 aria-hidden="true"
               />
-              {{ roleLabel(entry.role) }}
+              {{ entry.type === 'VOMIT' ? strings.roles.other : roleLabel(entry.role) }}
             </div>
           </div>
           <span
             v-if="entry.role === 'excreted'"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-            :class="LOOK_CLASSES[entry.type === 'PEE' ? 'pee' : 'poop']"
+            :class="LOOK_CLASSES[TOILET_TYPE_LOOK[entry.type]]"
             data-testid="entry-kind-icon"
           >
-            <KindIcon :look="entry.type === 'PEE' ? 'pee' : 'poop'" :size="20" />
+            <KindIcon :look="TOILET_TYPE_LOOK[entry.type]" :size="20" />
           </span>
           <div v-else class="shrink-0 text-right" data-testid="entry-amount">
             <span>
