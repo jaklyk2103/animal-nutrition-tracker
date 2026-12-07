@@ -63,7 +63,7 @@ async function refresh() {
   }
 }
 
-const { composerOpen, labelOptionsByType, contextHintByType, earlierToilet, submitStatus, loadLabels, submit } = useEntryComposer({
+const { composerOpen, labelOptionsByType, contextHintByType, earlierToilet, nextMix, submitStatus, loadLabels, submit } = useEntryComposer({
   entries,
   day: () => effectiveDate.value,
   refresh,
@@ -188,6 +188,7 @@ onMounted(refresh);
       :label-options-by-type="labelOptionsByType"
       :context-hint-by-type="contextHintByType"
       :earlier-toilet="earlierToilet"
+      :mix-number="nextMix"
       @close="composerOpen = false"
       @submit="submit"
     />

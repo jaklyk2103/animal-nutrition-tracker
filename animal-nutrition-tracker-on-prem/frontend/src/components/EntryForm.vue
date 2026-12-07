@@ -34,12 +34,15 @@ const props = withDefaults(
     earlierToilet?: EarlierToiletEntry[];
     /** The local day (YYYY-MM-DD) the entry is for; when set, it is saved on that day at the time shown. */
     date?: string;
+    /** The number the mix being prepared gets within its day. */
+    mixNumber?: number;
   }>(),
   {
     labelOptionsByType: () => ({ FOOD: [], DRINK: [] }),
     contextHintByType: () => ({ FOOD: '', DRINK: '' }),
     earlierToilet: () => [],
     date: undefined,
+    mixNumber: undefined,
   }
 );
 
@@ -61,7 +64,7 @@ const amount = ref('');
 const isGross = ref(true);
 
 // A mix: which parts are in the bowl, how much of each, and the optional weight with the bowl.
-const mixPresent = ref<Record<MixPart, boolean>>({ dry: true, wet: true, water: false });
+const mixPresent = ref<Record<MixPart, boolean>>({ dry: false, wet: true, water: true });
 const mixAmounts = ref<Record<MixPart, string>>({ dry: '', wet: '', water: '' });
 const mixWeighed = ref(true);
 const mixTotal = ref('');
@@ -89,7 +92,7 @@ const hints = computed(() =>
 const chosen = computed<{ type: EntryType; description: string } | null>(() => {
   if (isPreparedFood.value) {
     if (!isMix.value) return { type: 'FOOD', description: foodDescription(currentFoodType.value) };
-    return Math.round(mixFood.value) > 0 ? { type: 'FOOD', description: foodDescription('mix', mixParts.value) } : null;
+    return Math.round(mixFood.value) > 0 ? { type: 'FOOD', description: foodDescription('mix', mixParts.value, props.mixNumber) } : null;
   }
   if (isPrepared.value) {
     const description = typedLabel.value.trim();

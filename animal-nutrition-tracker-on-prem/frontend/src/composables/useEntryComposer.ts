@@ -3,7 +3,7 @@ import { createEntry, getLabels, type Entry, type EntryType, type Role } from '.
 import type { EarlierToiletEntry, SubmitPayload } from '../components/EntryForm.vue';
 import type { SubmitStatus } from '../components/EntryList.vue';
 import { strings } from '../strings';
-import { describeFood } from '../foodTypes';
+import { describeFood, nextMixNumber } from '../foodTypes';
 
 const STATUS_RESET_DELAY_MS = 2500;
 
@@ -47,6 +47,11 @@ export function useEntryComposer(options: {
     DRINK: describeLatestPrepared('DRINK'),
   }));
 
+  // Mixes are numbered within the day: the next one is one more than the highest prepared so far.
+  const nextMix = computed(() =>
+    nextMixNumber(entries.value.filter((e) => e.role === 'prepared' && e.type === 'FOOD').map((e) => e.description))
+  );
+
   // Toilet entries of the day, oldest first, so the toilet form can show what is already there.
   const earlierToilet = computed<EarlierToiletEntry[]>(() =>
     entries.value.filter((e) => e.role === 'excreted').sort((a, b) => a.timestamp.localeCompare(b.timestamp))
@@ -79,5 +84,5 @@ export function useEntryComposer(options: {
     }
   }
 
-  return { composerOpen, labelOptionsByType, contextHintByType, earlierToilet, submitStatus, loadLabels, submit };
+  return { composerOpen, labelOptionsByType, contextHintByType, earlierToilet, nextMix, submitStatus, loadLabels, submit };
 }

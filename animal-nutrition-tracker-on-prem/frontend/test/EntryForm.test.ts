@@ -74,17 +74,17 @@ describe('EntryForm', () => {
     const amountOf = (wrapper: ReturnType<typeof mountForm>, part: string) =>
       wrapper.find(`[data-testid="mix-amount-${part}"]`);
 
-    it('shows rows for dry and wet, with water switched off', () => {
+    it('starts with wet and water switched on, and dry switched off', () => {
       const wrapper = mountForm('prepared-food', { foodType: 'mix' });
-      expect(wrapper.find('[data-testid="mix-part-dry"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="mix-part-dry"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="mix-part-wet"]').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="mix-part-water"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="mix-part-water"]').exists()).toBe(true);
       expect(wrapper.find('[data-testid="amount-input"]').exists()).toBe(false);
     });
 
     it('logs the total with the bowl as gross weight and the parts as the label', async () => {
-      const wrapper = mountForm('prepared-food', { foodType: 'mix' });
-      await wrapper.find('[data-testid="mix-part-toggle-water"]').trigger('click');
+      const wrapper = mountForm('prepared-food', { foodType: 'mix', mixNumber: 3 });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       await amountOf(wrapper, 'dry').setValue('30');
       await amountOf(wrapper, 'wet').setValue('50');
       await amountOf(wrapper, 'water').setValue('40');
@@ -94,12 +94,13 @@ describe('EntryForm', () => {
       await wrapper.find('form').trigger('submit.prevent');
       expect(lastSubmit(wrapper)).toEqual([
         'prepared',
-        { type: 'FOOD', description: 'mix 50/40/30', timestamp: expect.any(String), grossWeightGrams: 182 },
+        { type: 'FOOD', description: 'mix 3 50/40/30', timestamp: expect.any(String), grossWeightGrams: 182 },
       ]);
     });
 
     it('does not log until the total with the bowl is filled in and covers the food', async () => {
       const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       const submit = wrapper.find('[data-testid="submit-button"]');
       await amountOf(wrapper, 'dry').setValue('30');
       await amountOf(wrapper, 'wet').setValue('50');
@@ -114,6 +115,7 @@ describe('EntryForm', () => {
 
     it('logs only the food, as netto weight, once the bowl box is unticked', async () => {
       const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
       expect(wrapper.find('[data-testid="gross-total-input"]').exists()).toBe(false);
       await amountOf(wrapper, 'dry').setValue('30');
@@ -130,6 +132,7 @@ describe('EntryForm', () => {
 
     it('ignores a part that was switched off after an amount was typed', async () => {
       const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
       await amountOf(wrapper, 'dry').setValue('30');
       await amountOf(wrapper, 'wet').setValue('50');
@@ -140,6 +143,7 @@ describe('EntryForm', () => {
 
     it('needs at least some food, and steps each part by one gram', async () => {
       const wrapper = mountForm('prepared-food', { foodType: 'mix' });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       await wrapper.find('[data-testid="gross-checkbox"]').setValue(false);
       const submit = wrapper.find('[data-testid="submit-button"]');
       expect(submit.attributes('disabled')).toBeDefined();
@@ -156,9 +160,12 @@ describe('EntryForm', () => {
 
     it('moves to the next number on Enter instead of submitting', async () => {
       const wrapper = mount(EntryForm, { props: { kind: 'prepared-food', foodType: 'mix', labelOptionsByType }, attachTo: document.body });
+      await wrapper.find('[data-testid="mix-part-toggle-dry"]').trigger('click');
       await amountOf(wrapper, 'dry').trigger('keydown', { key: 'Enter' });
       expect(document.activeElement).toBe(amountOf(wrapper, 'wet').element);
       await amountOf(wrapper, 'wet').trigger('keydown', { key: 'Enter' });
+      expect(document.activeElement).toBe(amountOf(wrapper, 'water').element);
+      await amountOf(wrapper, 'water').trigger('keydown', { key: 'Enter' });
       expect(document.activeElement).toBe(wrapper.find('[data-testid="gross-total-input"]').element);
       expect(wrapper.emitted('submit')).toBeUndefined();
       wrapper.unmount();

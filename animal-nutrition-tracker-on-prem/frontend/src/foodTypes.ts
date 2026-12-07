@@ -9,17 +9,27 @@ export const MIX_PARTS = ['dry', 'wet', 'water'] as const;
 export type MixPart = (typeof MIX_PARTS)[number];
 export type MixAmounts = Record<MixPart, number>;
 
-const MIX_DESCRIPTION = /^mix (\d+)\/(\d+)\/(\d+)$/;
+const MIX_DESCRIPTION = /^mix (?:(\d+) )?(\d+)\/(\d+)\/(\d+)$/;
 
 /**
  * The label stored with a prepared food entry. Totals and calories read the type and the ratio from the
  * label (see consumptionTotals.ts and nutritionTotals.ts), where a mix is `wet/water/dry`, so the form builds
  * it instead of asking the user to type it.
  */
-export function foodDescription(type: FoodType, parts?: MixAmounts): string {
+export function foodDescription(type: FoodType, parts?: MixAmounts, mixNumber?: number): string {
   if (type !== 'mix') return type;
   const grams = (part: MixPart) => Math.round(parts?.[part] ?? 0);
-  return `mix ${grams('wet')}/${grams('water')}/${grams('dry')}`;
+  const numbered = mixNumber === undefined ? '' : `${mixNumber} `;
+  return `mix ${numbered}${grams('wet')}/${grams('water')}/${grams('dry')}`;
+}
+
+/**
+ * The number the next mix of a day gets: one more than the highest already prepared that day, so each day
+ * starts again at 1. Mixes stored before numbering existed carry no number and do not count.
+ */
+export function nextMixNumber(descriptions: string[]): number {
+  const numbers = descriptions.map((d) => Number(MIX_DESCRIPTION.exec(d)?.[1] ?? 0));
+  return Math.max(0, ...numbers) + 1;
 }
 
 /** Shows a stored food label in words. Labels typed before this form existed are shown as they are. */
@@ -27,7 +37,8 @@ export function describeFood(description: string): string {
   if (description === 'dry' || description === 'wet') return strings.composer.foodTypes[description];
   const match = MIX_DESCRIPTION.exec(description);
   if (!match) return description;
-  const [wet, water, dry] = match.slice(1).map(Number);
+  const number = match[1];
+  const [wet, water, dry] = match.slice(2).map(Number);
   const names = strings.composer.mixParts;
   const parts = [
     [dry, names.dry],
@@ -37,7 +48,8 @@ export function describeFood(description: string): string {
     .filter(([grams]) => (grams as number) > 0)
     .map(([grams, name]) => `${name} ${grams}`)
     .join(' · ');
-  return parts ? `${strings.composer.foodTypes.mix} (${parts})` : strings.composer.foodTypes.mix;
+  const name = number ? `${strings.composer.foodTypes.mix} ${number}` : strings.composer.foodTypes.mix;
+  return parts ? `${name} (${parts})` : name;
 }
 
 /** Grams of food in a mix: only the parts switched on count. */

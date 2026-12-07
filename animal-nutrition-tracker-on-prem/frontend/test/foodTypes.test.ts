@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { setLanguage } from '../src/strings';
-import { describeFood, foodDescription, mixFoodGrams } from '../src/foodTypes';
+import { describeFood, foodDescription, mixFoodGrams, nextMixNumber } from '../src/foodTypes';
 import { matchCategory } from '../src/consumptionTotals';
 import { computeNutritionSummary } from '../src/nutritionTotals';
 
@@ -18,7 +18,15 @@ describe('foodTypes', () => {
       expect(foodDescription('mix', { dry: 12.4, wet: 49.6, water: 0 })).toBe('mix 50/0/12');
     });
 
+    it('numbers a mix within its day, and numbering starts again at 1 on an empty day', () => {
+      expect(foodDescription('mix', { dry: 30, wet: 50, water: 40 }, 2)).toBe('mix 2 50/40/30');
+      expect(nextMixNumber([])).toBe(1);
+      expect(nextMixNumber(['dry', 'mix 50/40/30'])).toBe(1);
+      expect(nextMixNumber(['mix 1 50/40/30', 'wet', 'mix 2 10/0/5'])).toBe(3);
+    });
+
     it.each([
+      ['mix 2 50/40/30', 'mix'],
       ['dry', 'dry'],
       ['wet', 'wet'],
       ['mix 50/40/30', 'mix'],
@@ -41,12 +49,14 @@ describe('foodTypes', () => {
       expect(describeFood('wet')).toBe('Wet food');
       expect(describeFood('mix 50/40/30')).toBe('Mix (Dry 30 · Wet 50 · Water 40)');
       expect(describeFood('mix 50/0/30')).toBe('Mix (Dry 30 · Wet 50)');
+      expect(describeFood('mix 2 50/40/30')).toBe('Mix 2 (Dry 30 · Wet 50 · Water 40)');
     });
 
     it('follows the language', () => {
       setLanguage('pl');
       expect(describeFood('dry')).toBe('Sucha karma');
       expect(describeFood('mix 50/40/30')).toBe('Mieszanka (Sucha 30 · Mokra 50 · Woda 40)');
+      expect(describeFood('mix 2 50/40/30')).toBe('Mieszanka 2 (Sucha 30 · Mokra 50 · Woda 40)');
     });
 
     it('leaves labels typed before types existed alone', () => {
