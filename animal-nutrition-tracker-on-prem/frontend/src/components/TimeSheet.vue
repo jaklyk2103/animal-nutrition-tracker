@@ -41,7 +41,7 @@ function confirm() {
           data-testid="time-input"
           type="time"
           required
-          class="w-40 rounded-xl border border-slate-300 bg-white px-3 py-1 text-center text-4xl font-bold tabular-nums text-slate-900"
+          class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2 py-1 text-center text-2xl font-bold tabular-nums text-slate-900"
         />
         <button
           type="button"
