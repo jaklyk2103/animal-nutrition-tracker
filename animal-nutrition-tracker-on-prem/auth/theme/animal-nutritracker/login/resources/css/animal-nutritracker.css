@@ -1,0 +1,315 @@
+/* Animal NutriTracker login theme: restyles the Keycloak v2 (PatternFly 5) pages like the app.
+   Colours are the Tailwind slate/indigo/red shades used in frontend/src/components. */
+
+:root {
+  --nt-accent: #4f46e5;
+  --nt-accent-hover: #4338ca;
+  --nt-ground: #f8fafc;
+  --nt-surface: #ffffff;
+  --nt-text: #0f172a;
+  --nt-text-label: #334155;
+  --nt-text-muted: #64748b;
+  --nt-border: #e2e8f0;
+  --nt-border-control: #cbd5e1;
+  --nt-danger: #b91c1c;
+  --nt-danger-soft: #fef2f2;
+  --nt-radius-control: 0.375rem;
+  --nt-radius-card: 1rem;
+  --nt-size-control: 2.75rem;
+
+  --pf-v5-global--primary-color--100: var(--nt-accent);
+  --pf-v5-global--primary-color--200: var(--nt-accent-hover);
+  --pf-v5-global--link--Color: var(--nt-accent);
+  --pf-v5-global--link--Color--hover: var(--nt-accent-hover);
+  --pf-v5-global--active-color--100: var(--nt-accent);
+  --pf-v5-global--danger-color--100: var(--nt-danger);
+  --pf-v5-global--Color--100: var(--nt-text);
+  --pf-v5-global--Color--200: var(--nt-text-muted);
+  --pf-v5-global--FontFamily--text: ui-sans-serif, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+}
+
+body,
+.login-pf body,
+.pf-v5-c-login {
+  background: var(--nt-ground);
+  color: var(--nt-text);
+}
+
+.pf-v5-c-login__container {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+/* Brand: the app icon above the realm's display name. */
+.pf-v5-c-login__header {
+  margin-block: 0 1.5rem;
+  padding: 0;
+}
+
+#kc-header-wrapper {
+  margin: 0;
+  padding: 0;
+  color: var(--nt-text) !important;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  content: '';
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  margin: 0 auto 0.75rem;
+  background: url('../img/app-icon.svg') center / contain no-repeat;
+}
+
+.pf-v5-c-login__main {
+  margin-block-end: 0;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-card);
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main .pf-v5-c-login__main-header {
+  grid-template-columns: 100%;
+  padding: 1.25rem 1.25rem 1rem;
+  border-top: 0;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  color: var(--nt-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 1rem;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--nt-text-label);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Fields: the border lives on one box, either the control itself or, when a button sits next to the
+   input, the whole input group. PatternFly's own underline pseudo-elements are dropped. */
+.pf-v5-c-form-control,
+.pf-v5-c-input-group {
+  align-items: center;
+  min-height: var(--nt-size-control);
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border-control);
+  border-radius: var(--nt-radius-control);
+  color: var(--nt-text);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::after {
+  content: none;
+}
+
+.pf-v5-c-form-control > :is(input, select) {
+  align-self: stretch;
+  min-height: calc(var(--nt-size-control) - 2px);
+  padding-block: 0;
+  padding-inline-start: 0.75rem;
+  background-color: transparent;
+  border-radius: inherit;
+  font-size: 1rem;
+}
+
+.pf-v5-c-form-control > :is(input, select),
+.pf-v5-c-form-control > :is(input, select):focus {
+  outline: none;
+}
+
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-input-group:has(input:focus) {
+  border-color: var(--nt-accent);
+  outline: 1px solid var(--nt-accent);
+}
+
+.pf-v5-c-form__group:has(.pf-m-error) :is(.pf-v5-c-form-control, .pf-v5-c-input-group) {
+  border-color: var(--nt-danger);
+  outline-color: var(--nt-danger);
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  min-height: 0;
+  border: 0;
+  outline: none;
+}
+
+.pf-v5-c-input-group > .pf-v5-c-input-group__item {
+  margin: 0;
+  border: 0;
+}
+
+/* The red border and the message below already mark invalid fields. */
+.pf-v5-c-form-control__utilities:has(.pf-m-status) {
+  display: none;
+}
+
+/* Icon button inside a field (show password, restart login). */
+.pf-v5-c-button.pf-m-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--nt-size-control);
+  min-height: calc(var(--nt-size-control) - 2px);
+  padding: 0;
+  background: transparent;
+  color: var(--nt-text-muted);
+}
+
+.pf-v5-c-button.pf-m-control:hover {
+  color: var(--nt-text);
+}
+
+.pf-v5-c-button {
+  min-height: var(--nt-size-control);
+  border-radius: var(--nt-radius-control);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  background: var(--nt-accent);
+  color: #ffffff;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--nt-accent-hover);
+}
+
+.pf-v5-c-button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-button.pf-m-control:focus-visible {
+  outline-offset: -4px;
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error {
+  color: var(--nt-danger);
+  font-size: 0.875rem;
+}
+
+.pf-v5-c-form__helper-text {
+  margin-block-start: 0.375rem;
+}
+
+/* Empty helper rows would add uneven gaps between the fields. */
+.pf-v5-c-form__helper-text:not(:has(.pf-v5-c-helper-text > *)) {
+  display: none;
+}
+
+/* Language: a small text-like select in the page's top corner. */
+.pf-v5-c-login__main-header-utilities {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 1rem;
+  width: 6rem;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+  background: transparent;
+  border-color: transparent;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control > select {
+  padding-inline: 0.5rem 1.5rem;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: end;
+  text-align-last: end;
+  cursor: pointer;
+}
+
+.pf-v5-c-login__main-header-utilities option {
+  background: var(--nt-surface);
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control__utilities {
+  align-self: center;
+  padding-block: 0;
+  padding-inline-end: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control__toggle-icon {
+  padding: 0;
+  color: #475569;
+}
+
+.pf-v5-c-login__main .pf-v5-c-alert {
+  margin-block-end: 1rem !important;
+  background: var(--nt-ground);
+  border: 0;
+  border-radius: var(--nt-radius-control);
+}
+
+.pf-v5-c-login__main .pf-v5-c-alert.pf-m-danger {
+  background: var(--nt-danger-soft);
+}
+
+.pf-v5-c-login__main .pf-v5-c-alert__title {
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pf-v5-c-login__main .pf-v5-c-alert.pf-m-danger :is(.pf-v5-c-alert__title, .pf-v5-c-alert__icon) {
+  color: var(--nt-danger);
+}
+
+/* Known user shown above the form when signing in again. */
+.pf-v5-c-login__main-body > .pf-v5-c-form:not(form) {
+  margin-block-end: 1rem !important;
+}
+
+/* Keycloak opens this tooltip to the right, which makes phone pages scroll sideways. */
+.kc-login-tooltip .kc-tooltip-text {
+  inset: auto 0 calc(100% + 0.5rem) auto;
+  padding: 0.25rem 0.5rem;
+  background: var(--nt-text);
+  border-radius: var(--nt-radius-control);
+  font-size: 0.75rem;
+}
+
+.kc-login-tooltip:hover .kc-tooltip-text {
+  opacity: 1;
+}
+
+.kc-login-tooltip .kc-tooltip-text::after {
+  content: none;
+}
+
+#kc-logout-confirm .instruction {
+  margin-block-end: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

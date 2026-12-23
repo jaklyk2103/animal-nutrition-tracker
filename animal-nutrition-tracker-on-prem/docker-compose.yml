@@ -38,6 +38,7 @@ services:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:?set APP_PUBLIC_URL in .env}
     volumes:
       - ./auth/realm-prod.json:/opt/keycloak/data/import/realm.json:ro
+      - ./auth/theme/animal-nutritracker:/opt/keycloak/themes/animal-nutritracker:ro
     networks:
       default:
       smart-home-services:

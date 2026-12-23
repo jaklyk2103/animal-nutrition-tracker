@@ -1,6 +1,11 @@
 {
   "realm": "animal-nutrition-tracker",
   "enabled": true,
+  "displayName": "Animal NutriTracker",
+  "loginTheme": "animal-nutritracker",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "pl"],
+  "defaultLocale": "en",
   "bruteForceProtected": true,
   "clients": [
     {

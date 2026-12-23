@@ -29,6 +29,7 @@ services:
       - '8180:8080'
     volumes:
       - ./auth/realm-dev.json:/opt/keycloak/data/import/realm.json:ro
+      - ./auth/theme/animal-nutritracker:/opt/keycloak/themes/animal-nutritracker:ro
     healthcheck:
       test:
         - CMD-SHELL

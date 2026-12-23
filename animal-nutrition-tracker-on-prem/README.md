@@ -44,6 +44,17 @@ docker compose exec keycloak sh -c '
 
 The `keycloak` database is created by `postgres/init/`, which only runs when the Postgres volume is first created. On an installation that already had data, create it once: `docker compose exec db psql -U nutrition -c 'CREATE DATABASE keycloak'`. To change the public URLs of an existing installation, also update the client's redirect URIs and web origins in the Keycloak admin console, because the realm is not imported again.
 
+### Login page theme
+
+The login pages use the `animal-nutritracker` Keycloak theme in `auth/theme/animal-nutritracker/login`: CSS on top of the built-in `keycloak.v2`, in English and Polish, light only like the app. The realm file turns it on for new installations. On an existing one, run this once inside the `keycloak` container after the `config credentials` line above:
+
+```sh
+$K update realms/animal-nutrition-tracker -s 'displayName=Animal NutriTracker' -s loginTheme=animal-nutritracker \
+  -s internationalizationEnabled=true -s 'supportedLocales=["en","pl"]' -s defaultLocale=en
+```
+
+After editing the CSS, raise its `?v=` number in `theme.properties` (browsers and Cloudflare cache it for 30 days) and run `docker compose up -d --force-recreate keycloak`. A plain restart keeps Keycloak's gzipped copy of the old CSS.
+
 ## API
 
 All under `/api`, bearer-token protected (a Keycloak access token) except `/api/health`: `GET /entries`, `GET /summary`, `GET /labels`, `POST /entries/:role`, `PATCH|DELETE /entries/:role/:id`.
