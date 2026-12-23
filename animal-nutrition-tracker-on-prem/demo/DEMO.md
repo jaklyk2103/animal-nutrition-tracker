@@ -138,3 +138,28 @@ Aplikacja jest dostępna dla każdego: **<https://animal-nutritracker.jlykolab.c
 Na ekranie logowania wybierz **Register** i załóż konto — wystarczy nazwa użytkownika, hasło, e-mail oraz imię i nazwisko. Ekran logowania i rejestracji też można przełączyć na polski.
 
 Po rejestracji dodajesz pierwszego zwierzaka, wpisujesz wartości z opakowania karmy i możesz zacząć ważyć miskę.
+
+### Aplikacja na telefonie
+
+Animal NutriTracker to aplikacja PWA — działa w przeglądarce, ale można ją zainstalować na telefonie tak jak zwykłą aplikację. Nie potrzebujesz do tego sklepu z aplikacjami. Po instalacji na ekranie głównym pojawia się ikona **Animal NutriTracker**, a aplikacja otwiera się na pełnym ekranie, bez paska adresu przeglądarki.
+
+**Android (Chrome)**
+
+1. Otwórz <https://animal-nutritracker.jlykolab.com> w Chrome.
+2. Chrome sam zaproponuje instalację — u góry ekranu pojawi się pasek **Zainstaluj aplikację Animal Nutrition Tracker**. Dotknij **Zainstaluj**.
+3. Jeśli pasek zniknął albo się nie pojawił, otwórz menu **⋮** w prawym górnym rogu i wybierz **Zainstaluj i utwórz skrót**.
+
+|                                    2. Propozycja instalacji                                    |                                           3. To samo z menu                                           |
+| :--------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------: |
+| <img src="img/19-android-banner.png" width="240" alt="Pasek z propozycją instalacji w Chrome"> | <img src="img/20-android-menu.png" width="240" alt="Pozycja Zainstaluj i utwórz skrót w menu Chrome"> |
+
+**iPhone (Safari)**
+
+1. Otwórz <https://animal-nutritracker.jlykolab.com> w Safari.
+2. Dotknij przycisku menu po lewej stronie paska adresu.
+3. Wybierz **Udostępnij**.
+4. Przewiń listę i wybierz **Do ekranu głównego**, a potem potwierdź przyciskiem **Dodaj**.
+
+|                              2. Menu strony                              |                                    3. Udostępnij                                    |                                4. Do ekranu głównego                                |
+| :----------------------------------------------------------------------: | :---------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: |
+| <img src="img/16-ios-menu.jpg" width="240" alt="Przycisk menu w Safari"> | <img src="img/17-ios-share.jpg" width="240" alt="Pozycja Udostępnij w menu Safari"> | <img src="img/18-ios-add-to-home.jpg" width="240" alt="Pozycja Do ekranu głównego"> |
