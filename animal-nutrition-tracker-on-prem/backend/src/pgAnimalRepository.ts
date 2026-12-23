@@ -37,7 +37,7 @@ const toAnimal = (row: AnimalRow): Animal => ({
 export function createPgAnimalRepository(pool: Pool): AnimalRepository {
   return {
     async linkUser({ sub, email }) {
-      await pool.query('UPDATE animal_members SET user_sub = $1 WHERE email = $2 AND user_sub IS DISTINCT FROM $1', [
+      await pool.query('UPDATE animal_members SET user_sub = $1 WHERE email = $2 AND user_sub IS NULL', [
         sub,
         email.toLowerCase(),
       ]);

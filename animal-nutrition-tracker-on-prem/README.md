@@ -32,7 +32,9 @@ Calorie and water totals use `KCAL_PER_100G_DRY`, `KCAL_PER_100G_WET`, `WATER_PE
 
 The backend accepts only Keycloak access tokens: it checks the signature against the realm's keys, the issuer and that the token was issued to the frontend client.
 
-The realm file is imported on the first start only, and it has no users. Create one (the bootstrap admin comes from `.env`):
+People create their own accounts with the "Register" link on the login page (username, email, name, password). There is no email verification, because no mail server is configured, so an invitation sent to an address without an account can be seen and accepted by whoever registers that address first. Once a membership is linked to an account, it stays with that account.
+
+The realm file is imported on the first start only, and it has no users. You can also create one from the command line (the bootstrap admin comes from `.env`):
 
 ```sh
 docker compose exec keycloak sh -c '
@@ -46,11 +48,12 @@ The `keycloak` database is created by `postgres/init/`, which only runs when the
 
 ### Login page theme
 
-The login pages use the `animal-nutritracker` Keycloak theme in `auth/theme/animal-nutritracker/login`: CSS on top of the built-in `keycloak.v2`, in English and Polish, light only like the app. The realm file turns it on for new installations. On an existing one, run this once inside the `keycloak` container after the `config credentials` line above:
+The login and register pages use the `animal-nutritracker` Keycloak theme in `auth/theme/animal-nutritracker/login`: CSS on top of the built-in `keycloak.v2`, in English and Polish, light only like the app. The realm file turns it on for new installations. On an existing one, run this once inside the `keycloak` container after the `config credentials` line above:
 
 ```sh
 $K update realms/animal-nutrition-tracker -s 'displayName=Animal NutriTracker' -s loginTheme=animal-nutritracker \
-  -s internationalizationEnabled=true -s 'supportedLocales=["en","pl"]' -s defaultLocale=en
+  -s internationalizationEnabled=true -s 'supportedLocales=["en","pl"]' -s defaultLocale=en \
+  -s registrationAllowed=true
 ```
 
 After editing the CSS, raise its `?v=` number in `theme.properties` (browsers and Cloudflare cache it for 30 days) and run `docker compose up -d --force-recreate keycloak`. A plain restart keeps Keycloak's gzipped copy of the old CSS.

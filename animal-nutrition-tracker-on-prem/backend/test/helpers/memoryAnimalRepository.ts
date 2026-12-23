@@ -22,7 +22,7 @@ export function createMemoryAnimalRepository(): AnimalRepository & { animals: St
     animals,
     members,
     async linkUser({ sub, email }) {
-      for (const m of members) if (m.email === email.toLowerCase()) m.sub = sub;
+      for (const m of members) if (m.email === email.toLowerCase()) m.sub ??= sub;
     },
     async listForUser(sub) {
       return animals.flatMap((a): AnimalView[] => {

@@ -6,7 +6,8 @@ export interface Membership {
 }
 
 export interface AnimalRepository {
-  /** Remembers the Keycloak user on the memberships created for their email before they ever logged in. */
+  /** Remembers the Keycloak user on the memberships created for their email before they ever logged in.
+   *  Memberships that already belong to an account are never moved: anybody can register, with any unused email. */
   linkUser(identity: Identity): Promise<void>;
   /** Animals the user is an active member of, plus the ones they have a pending invitation to. */
   listForUser(sub: string): Promise<AnimalView[]>;

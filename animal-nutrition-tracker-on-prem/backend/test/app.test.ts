@@ -326,6 +326,13 @@ describe('animals', () => {
     await request(ctx.app).post(`${base}/accept`).set(guest()).expect(404);
   });
 
+  it('does not hand an existing membership to another account with the same email', async () => {
+    USERS['token-impostor'] = { sub: 'user-4', preferred_username: 'impostor', email: 'owner@example.com' };
+    expect((await request(ctx.app).get('/api/animals').set(ctx.as('token-impostor')).expect(200)).body).toEqual([]);
+    await request(ctx.app).get(`${base}/entries`).set(ctx.as('token-impostor')).expect(404);
+    await request(ctx.app).get(`${base}/entries`).set(ctx.auth).expect(200);
+  });
+
   it('lets an invitation be declined or cancelled', async () => {
     await request(ctx.app).post(`${base}/members`).set(ctx.auth).send({ email: 'guest@example.com' }).expect(201);
     await request(ctx.app).post(`${base}/decline`).set(guest()).expect(204);
